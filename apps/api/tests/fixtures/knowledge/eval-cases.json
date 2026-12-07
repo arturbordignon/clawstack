@@ -1,0 +1,16 @@
+[
+  {"query": "How many days of paid annual leave do employees get?", "expected": ["24 days of paid annual leave"]},
+  {"query": "When do unused leave days expire?", "expected": ["expire on March 31"]},
+  {"query": "When is a doctor's note required for sickness?", "expected": ["doctor's note is required"]},
+  {"query": "How long is parental leave?", "expected": ["16 weeks"]},
+  {"query": "Can we deploy to production on Friday?", "expected": ["no\ndeploys on Fridays", "no deploys on Fridays"]},
+  {"query": "What does a deploy need before it can go out?", "expected": ["one approving review"]},
+  {"query": "What triggers a rollback after a deploy?", "expected": ["above two percent"]},
+  {"query": "Where do I report a suspected security incident?", "expected": ["#security-alerts"]},
+  {"query": "How fast must a severity 1 response start?", "expected": ["within 15 minutes"]},
+  {"query": "What happens when an API key leaks?", "expected": ["revoked immediately"]},
+  {"query": "What is the hotel expense limit?", "expected": ["180 EUR per night"]},
+  {"query": "Who approves a team dinner expense?", "expected": ["Team dinner"]},
+  {"query": "Does a new laptop come with disk encryption?", "expected": ["full disk encryption"]},
+  {"query": "Who creates accounts for new hires?", "expected": ["IT desk"]}
+]

@@ -13,6 +13,13 @@ UNTRUSTED_CONTENT_NOTICE = (
 )
 
 
+CITATION_INSTRUCTIONS = (
+    "When you use knowledge_search results, cite each statement that relies on them with "
+    "the result's ref in square brackets, for example [c:0123abcd45]. Cite only refs that "
+    "knowledge_search returned. If the results do not answer the question, say so."
+)
+
+
 def system_prompt(snapshot: dict[str, Any], memories: list[Memory]) -> str:
     parts = [f"You are {snapshot['name']}."]
     if snapshot.get("instructions"):
@@ -26,6 +33,8 @@ def system_prompt(snapshot: dict[str, Any], memories: list[Memory]) -> str:
         parts.append(
             "Possibly relevant memories from earlier conversations (may be outdated):\n" + listed
         )
+    if any(tool.get("name") == "knowledge_search" for tool in snapshot.get("tools", [])):
+        parts.append(CITATION_INSTRUCTIONS)
     parts.append(UNTRUSTED_CONTENT_NOTICE)
     return "\n\n".join(parts)
 

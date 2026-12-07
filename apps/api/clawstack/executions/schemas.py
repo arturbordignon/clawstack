@@ -47,6 +47,9 @@ class ExecutionOut(BaseModel):
 
 class ExecutionDetail(ExecutionOut):
     agent_snapshot: dict[str, Any]
+    citations: dict[str, Any] | None
+    """``sources`` cited in the output that retrieval returned, and ``unverified``
+    refs that it did not. Null when the run neither searched nor cited."""
 
 
 class EventOut(BaseModel):

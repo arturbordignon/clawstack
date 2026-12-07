@@ -145,7 +145,7 @@ def client(server: str) -> Iterator[Client]:
 def test_run_with_streaming(client: Client) -> None:
     provider = next(p for p in client.providers.list() if p.name == "offline")
     assert provider.managed_by_config
-    assert client.providers.models(provider.id) == ["scripted-echo"]
+    assert client.providers.models(provider.id) == ["scripted-echo", "scripted-embed"]
 
     agent = client.agents.create(
         name="SDK agent",

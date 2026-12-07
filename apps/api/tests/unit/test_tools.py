@@ -124,6 +124,7 @@ def make_context(tmp_path: Path, **http: Any) -> ToolContext:
         workspace=tmp_path / "ws",
         settings=settings,
         sessions=None,  # type: ignore[arg-type]
+        providers=None,  # type: ignore[arg-type]
     )
 
 

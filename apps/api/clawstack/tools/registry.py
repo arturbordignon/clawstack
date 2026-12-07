@@ -4,6 +4,7 @@ from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
+from clawstack.knowledge.tools import KnowledgeSearch
 from clawstack.memory.tools import MemorySave, MemorySearch
 from clawstack.providers.base import ToolSpec
 from clawstack.tools.base import AnyTool, ToolContext, ToolError
@@ -86,6 +87,7 @@ def default_registry() -> ToolRegistry:
             FileWrite(),
             FileList(),
             HttpFetch(),
+            KnowledgeSearch(),
             MemorySearch(),
             MemorySave(),
         ]

@@ -47,7 +47,7 @@ async def test_scripted_provider_models_and_check(
     models = await admin.get(f"/providers/{scripted_provider['id']}/models")
     assert models[0]["id"] == "scripted-echo"
     check = await admin.post(f"/providers/{scripted_provider['id']}/check")
-    assert check == {"ok": True, "model_count": 1, "error": None}
+    assert check == {"ok": True, "model_count": 2, "error": None}
     refreshed = await admin.get(f"/providers/{scripted_provider['id']}")
     assert refreshed["last_check_ok"] is True
 

@@ -19,6 +19,7 @@ from clawstack.auth.router import router as auth_router
 from clawstack.config.settings import Settings
 from clawstack.errors import NotFoundError
 from clawstack.executions.router import router as executions_router
+from clawstack.knowledge.router import router as knowledge_router
 from clawstack.memory.router import router as memory_router
 from clawstack.providers import service as provider_service
 from clawstack.providers.router import router as providers_router
@@ -40,6 +41,7 @@ def api_router() -> APIRouter:
         tools_router,
         memory_router,
         executions_router,
+        knowledge_router,
     ):
         router.include_router(sub)
     return router

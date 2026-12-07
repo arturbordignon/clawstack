@@ -22,6 +22,8 @@ from clawstack.database.base import utcnow
 from clawstack.executions import service as executions
 from clawstack.executions.events import CANCEL_CHANNEL, QUEUE_CHANNEL
 from clawstack.executions.models import Execution, ExecutionStatus
+from clawstack.knowledge import ingestion
+from clawstack.knowledge.service import INGEST_CHANNEL
 from clawstack.memory import service as memory_service
 from clawstack.runtime.engine import ExecutionEngine, RunControl
 from clawstack.state import AppState
@@ -38,6 +40,8 @@ class Worker:
         self.worker_id = worker_id or f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:6]}"
         self._engine = ExecutionEngine(state)
         self._running: dict[uuid.UUID, tuple[asyncio.Task[None], RunControl]] = {}
+        self._ingesting: dict[uuid.UUID, asyncio.Task[None]] = {}
+        self._ingest_capacity = state.settings.knowledge.ingestion_concurrency
         self._capacity = state.settings.agents.max_concurrent_runs
         self._lease = timedelta(seconds=state.settings.worker.lease_seconds)
         self._last_housekeeping = 0.0
@@ -57,7 +61,7 @@ class Worker:
 
     async def _serve(self, stop: asyncio.Event) -> None:
         poll = self._state.settings.worker.poll_interval_seconds
-        async with self._state.events.listen(QUEUE_CHANNEL, CANCEL_CHANNEL) as conn:
+        async with self._state.events.listen(QUEUE_CHANNEL, CANCEL_CHANNEL, INGEST_CHANNEL) as conn:
             heartbeat = asyncio.create_task(self._heartbeat(stop))
             try:
                 while not stop.is_set():
@@ -71,6 +75,11 @@ class Worker:
                 await asyncio.gather(heartbeat, return_exceptions=True)
 
     async def _fill(self) -> None:
+        while len(self._ingesting) < self._ingest_capacity:
+            document_id = await ingestion.claim_next(self._state)
+            if document_id is None:
+                break
+            self._ingesting[document_id] = asyncio.create_task(self._ingest_one(document_id))
         while len(self._running) < self._capacity:
             execution_id = await self._claim()
             if execution_id is None:
@@ -135,6 +144,12 @@ class Worker:
         except Exception:
             logger.exception("Could not mark execution %s as failed", execution_id)
 
+    async def _ingest_one(self, document_id: uuid.UUID) -> None:
+        try:
+            await ingestion.process(self._state, document_id)
+        finally:
+            self._ingesting.pop(document_id, None)
+
     def _cancel_local(self, execution_id: str) -> None:
         entry = self._running.get(uuid.UUID(execution_id))
         if entry is not None:
@@ -166,6 +181,10 @@ class Worker:
     async def _housekeeping(self) -> None:
         loop_time = asyncio.get_running_loop().time()
         await self._reap_expired()
+        if loop_time - self._last_housekeeping >= _HOUSEKEEPING_INTERVAL:
+            failed = await ingestion.fail_stale(self._state)
+            if failed:
+                logger.warning("Marked %d interrupted document ingestions as failed", failed)
         if loop_time - self._last_housekeeping < _HOUSEKEEPING_INTERVAL:
             return
         self._last_housekeeping = loop_time
@@ -201,7 +220,9 @@ class Worker:
         for task, control in list(self._running.values()):
             control.cancel_reason = "shutdown"
             task.cancel()
-        tasks = [task for task, _ in self._running.values()]
+        for ingest in self._ingesting.values():
+            ingest.cancel()
+        tasks = [task for task, _ in self._running.values()] + list(self._ingesting.values())
         if tasks:
             await asyncio.gather(*tasks, return_exceptions=True)
 
