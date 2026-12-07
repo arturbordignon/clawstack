@@ -11,8 +11,8 @@ OpenAI-compatible endpoint or the Anthropic API.
 ![Execution trace with a model call, an approval wait and a tool call](docs/images/execution-trace.png)
 
 > **Status: early development (0.1.0).** The runtime, tools, memory, approvals,
-> knowledge retrieval, SDK and web UI described below work and are tested.
-> Multi-agent teams, scheduling and installable skills are not built yet; see the
+> knowledge retrieval, schedules, SDK and web UI described below work and are
+> tested. Multi-agent teams and installable skills are not built yet; see the
 > [roadmap](docs/ROADMAP.md). Expect breaking changes before 1.0.
 
 ## What it does
@@ -37,6 +37,9 @@ OpenAI-compatible endpoint or the Anthropic API.
   pgvector. Agents search with the `knowledge_search` tool; citations in answers
   are checked against the passages actually retrieved, and anything else is
   flagged as unverified. A built-in evaluation reports recall@k and MRR.
+- **Schedules and webhooks.** Run an agent once at a set time, every N minutes,
+  on a cron expression in any time zone, or when an external system posts to a
+  secret webhook URL. Scheduled runs keep all limits, approvals and traces.
 - **Traces.** Each run records an ordered trace of model calls, tool calls,
   retries, approvals and errors, with token counts and durations. The web UI shows
   it as a timeline; the API streams it live over Server-Sent Events.

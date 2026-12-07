@@ -67,6 +67,7 @@ class Execution(_Model):
     output_tokens: int = 0
     cost_estimate_usd: str | None = None
     active_ms: int = 0
+    trigger: dict[str, Any] = field(default_factory=dict)
     queued_at: str = ""
     started_at: str | None = None
     finished_at: str | None = None
@@ -196,3 +197,27 @@ class SearchHit(_Model):
     location: dict[str, Any] = field(default_factory=dict)
     source_url: str | None = None
     distance: float | None = None
+
+
+@dataclass(frozen=True)
+class Schedule(_Model):
+    id: str
+    agent_id: str
+    name: str
+    input: str
+    kind: str
+    enabled: bool
+    run_at: str | None = None
+    interval_seconds: int | None = None
+    cron: str | None = None
+    timezone: str = "UTC"
+    conversation_mode: str = "new"
+    conversation_id: str | None = None
+    next_run_at: str | None = None
+    last_run_at: str | None = None
+    last_execution_id: str | None = None
+    last_error: str | None = None
+    run_count: int = 0
+    consecutive_failures: int = 0
+    webhook_path: str | None = None
+    """Only set when a webhook schedule is created."""

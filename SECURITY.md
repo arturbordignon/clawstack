@@ -38,6 +38,10 @@ injection) and limits what a manipulated model can do.
   URL ingestion uses the same SSRF protections as `http_fetch` (public addresses
   only, checked redirects). Retrieved passages are untrusted text and are
   labeled as such to the model.
+- **Webhook triggers.** A webhook schedule's URL contains a random 256-bit token
+  stored only as a hash. Calls are rate limited per token, bodies are capped, and
+  the body reaches the agent as untrusted data. Anyone holding the URL can start
+  runs, so treat it as a credential and rotate it if it leaks.
 - **Tenant isolation.** Every query on user-owned data filters by owner. Other
   users' resources return 404.
 - **Untrusted content.** The system prompt states that tool output is data, not

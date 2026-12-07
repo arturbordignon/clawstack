@@ -73,6 +73,12 @@ max_chunks_per_document = 5000
 embed_batch_size = 32            # texts per embeddings request
 ingestion_concurrency = 2        # documents one worker ingests at a time
 
+[scheduling]
+min_interval_seconds = 60
+max_schedules_per_user = 50
+disable_after_failures = 5       # consecutive runs that fail to start
+webhook_max_payload_bytes = 65536
+
 [providers]
 default = "ollama"          # optional; must name an entry below
 

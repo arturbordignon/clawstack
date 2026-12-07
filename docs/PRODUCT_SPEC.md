@@ -93,6 +93,16 @@ actions, and see afterwards exactly what happened.
 - Answers cite passages. The run shows which citations match retrieved passages
   and flags the rest; it never presents an unretrieved ref as a source.
 
+### Schedules
+
+- A schedule runs one of the user's agents with a fixed message: once, every N
+  minutes, on a cron expression in a chosen time zone, or when its webhook URL
+  receives a POST.
+- Scheduled runs are ordinary runs with the agent's limits, approvals and traces,
+  labeled with what started them.
+- A schedule that cannot start its run records why; after repeated failures it
+  pauses itself. Users can pause, resume, run now and delete schedules.
+
 ### Providers
 
 - Kinds: Ollama, OpenAI-compatible, Anthropic, and a scripted test provider that
@@ -103,5 +113,5 @@ actions, and see afterwards exactly what happened.
 
 ## Out of scope for 0.1
 
-Multi-agent workflows, scheduling, installable skills, webhooks and
-organizations. See the roadmap.
+Multi-agent workflows, installable skills, outgoing webhooks and organizations.
+See the roadmap.

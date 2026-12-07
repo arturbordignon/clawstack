@@ -34,6 +34,7 @@ clawstack/
   tools/          tool interface, registry, built-in tools
   memory/         long-term memory, its service and memory tools
   knowledge/      collections, extraction, chunking, ingestion, retrieval, evaluation, knowledge_search
+  scheduling/     schedules, cron parser, webhook triggers
   chat/           conversations and messages
   executions/     execution records, trace events, approvals, SSE, usage
   runtime/        the bounded agent loop, context building, trace writer
@@ -149,6 +150,25 @@ Tools run inside the worker process. That is acceptable for the built-in tools,
 which are part of the codebase and reviewed. Third-party executable extensions
 will not run in-process; see the roadmap.
 
+## Schedules
+
+Schedules live in the `schedules` table with a precomputed `next_run_at`. On
+every loop the worker claims due schedules with `SKIP LOCKED`, advances
+`next_run_at` in the same transaction, commits, and only then starts the runs
+through the normal `start_execution` path. Each occurrence therefore starts at
+most one run, even with several workers, and a crash between claim and start
+skips that occurrence instead of repeating it. Occurrences missed while no
+worker ran collapse into one run; the schedule then continues from the current
+time.
+
+Cron expressions are parsed by `scheduling/cron.py` (about 100 lines) instead of
+a library, which would add `python-dateutil` and `pytz`. It evaluates the
+expression in the schedule's IANA time zone with `zoneinfo`; a local time that a
+daylight saving change skips does not fire, and a repeated one fires once.
+
+Webhook schedules store only the SHA-256 hash of their token, like API tokens.
+The request body is appended to the schedule's message as untrusted data.
+
 ## Knowledge retrieval
 
 ```
@@ -204,6 +224,7 @@ upload / URL ──▶ documents (pending) ──worker──▶ extract ──�
 | `memories` | Long-term memory with a generated `tsvector` and GIN index |
 | `collections`, `documents`, `document_blobs` | Knowledge collections, document metadata and text, uploaded bytes |
 | `chunks` | Chunk text, offsets, location, embedding (`vector`) and a generated `tsvector` |
+| `schedules` | Timing, next and last run, failure count, hashed webhook token |
 
 Every user-owned table has an `owner_id`, and every query in the services
 filters by it. Administrators manage providers and users but cannot read other

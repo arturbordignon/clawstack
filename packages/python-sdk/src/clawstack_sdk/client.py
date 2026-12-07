@@ -18,6 +18,7 @@ from clawstack_sdk.models import (
     Memory,
     Message,
     Provider,
+    Schedule,
     SearchHit,
     StreamEvent,
     TraceEvent,
@@ -50,6 +51,7 @@ class Client:
         self.conversations = Conversations(self)
         self.memories = Memories(self)
         self.collections = Collections(self)
+        self.schedules = Schedules(self)
 
     def __enter__(self) -> Self:
         return self
@@ -380,3 +382,42 @@ class Collections(_Resource):
             "POST", f"/collections/{collection_id}/evaluate", json=body
         )
         return report
+
+
+class Schedules(_Resource):
+    def list(self, *, agent_id: str | None = None) -> builtins.list[Schedule]:
+        data = self._client.request("GET", "/schedules", params=_clean({"agent_id": agent_id}))
+        return [Schedule.from_dict(s) for s in data]
+
+    def get(self, schedule_id: str) -> Schedule:
+        return Schedule.from_dict(self._client.request("GET", f"/schedules/{schedule_id}"))
+
+    def create(self, *, agent_id: str, name: str, input: str, kind: str, **fields: Any) -> Schedule:
+        """Create a schedule. ``kind`` is ``once`` (needs ``run_at``), ``interval``
+        (``interval_seconds``), ``cron`` (``cron`` and optional ``timezone``) or
+        ``webhook``. For webhooks, ``webhook_path`` is returned only here."""
+        body = {"agent_id": agent_id, "name": name, "input": input, "kind": kind, **fields}
+        return Schedule.from_dict(self._client.request("POST", "/schedules", json=body))
+
+    def update(self, schedule_id: str, **fields: Any) -> Schedule:
+        return Schedule.from_dict(
+            self._client.request("PATCH", f"/schedules/{schedule_id}", json=fields)
+        )
+
+    def delete(self, schedule_id: str) -> None:
+        self._client.request("DELETE", f"/schedules/{schedule_id}")
+
+    def run_now(self, schedule_id: str) -> Execution:
+        return Execution.from_dict(self._client.request("POST", f"/schedules/{schedule_id}/run"))
+
+    def rotate_webhook(self, schedule_id: str) -> str:
+        """Replace a webhook schedule's secret URL; returns the new path."""
+        data = self._client.request("POST", f"/schedules/{schedule_id}/webhook-token")
+        path: str = data["webhook_path"]
+        return path
+
+    def runs(self, schedule_id: str, *, limit: int = 50) -> builtins.list[Execution]:
+        data = self._client.request(
+            "GET", "/executions", params={"schedule_id": schedule_id, "limit": limit}
+        )
+        return [Execution.from_dict(e) for e in data]

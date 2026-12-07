@@ -45,7 +45,7 @@ Every error uses one envelope:
 | 409 | `conflict` | State conflict: duplicate name, run already active, approval already decided |
 | 422 | `validation_error` | Request body or query failed validation; `details` lists fields |
 | 422 | `invalid_request` | Valid shape, invalid meaning (unknown tool, limit above ceiling) |
-| 429 | `limit_exceeded` | Too many login attempts or too many active runs |
+| 429 | `limit_exceeded` | Too many login attempts, active runs, schedules or webhook calls |
 | 503 | `service_unavailable` | A dependency is unavailable (for example an undecryptable key) |
 
 ## Endpoints
@@ -182,6 +182,37 @@ succeeds, `GET /executions/{id}` includes:
 `sources` are refs that `knowledge_search` returned in the conversation;
 `unverified` are refs in the answer that it did not return. The trace has a
 `citations` event with the same content.
+
+### Schedules
+
+| Method and path | Description |
+| --- | --- |
+| `GET, POST /schedules` | List or create; see the body below |
+| `GET, PATCH, DELETE /schedules/{id}` | Read, update (pause with `{"enabled": false}`), delete |
+| `POST /schedules/{id}/run` | Start a run now (202); `trigger.type` is `manual` |
+| `POST /schedules/{id}/webhook-token` | Replace a webhook schedule's secret URL |
+| `GET /executions?schedule_id=` | Runs a schedule started |
+| `POST /hooks/{token}` | Start a webhook schedule's run. No other authentication; the token is the secret. Returns `{"execution_id"}` (202) |
+
+```json
+{"agent_id": "...", "name": "Weekday digest", "input": "Summarize yesterday's tickets.",
+ "kind": "cron", "cron": "0 9 * * mon-fri", "timezone": "Europe/Berlin",
+ "conversation_mode": "new"}
+```
+
+| `kind` | Needs | Behavior |
+| --- | --- | --- |
+| `once` | `run_at` (future) | Runs once, then disables itself |
+| `interval` | `interval_seconds` (at least `scheduling.min_interval_seconds`) | First run at `run_at` or one interval from now |
+| `cron` | `cron`, optional `timezone` | Five-field cron evaluated in the time zone |
+| `webhook` | nothing | Runs on `POST /hooks/{token}`; `webhook_path` is returned once on creation |
+
+`conversation_mode` is `new` (a fresh conversation per run) or `continue` (one
+shared conversation). A webhook request body (up to 64 KB) is appended to the
+schedule's `input`, introduced as untrusted data. If a run cannot start (archived
+agent, conversation busy, too many active runs) the schedule records
+`last_error`; after `scheduling.disable_after_failures` consecutive failures it
+disables itself. Each run's `trigger` field says what started it.
 
 ### Memories
 

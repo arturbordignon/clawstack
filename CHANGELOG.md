@@ -18,6 +18,9 @@ include breaking changes; they are listed under "Changed" or "Removed".
 - Embeddings in the provider abstraction.
 - Knowledge pages in the web UI and knowledge methods in the Python SDK.
 - Runs whose final model response is empty fail with `empty_response`.
+- Schedules: one-time, interval, cron (five fields, IANA time zones, daylight
+  saving aware) and webhook triggers, with a Schedules page and SDK methods.
+- Executions record what triggered them (`trigger`).
 
 ### Changed
 

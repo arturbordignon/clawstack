@@ -22,6 +22,7 @@ what users need; open an issue to argue for a different order.
   CSV, JSON and URLs, three chunking strategies, embeddings through providers,
   pgvector storage, vector and hybrid search, verified citations, retrieval
   evaluation
+- Schedules: one-time, interval, cron with time zones, and incoming webhooks
 - REST API, SSE streaming, Python SDK (sync)
 - Web UI for all of the above
 - Docker image and Compose deployment, CI, browser end-to-end tests
@@ -34,19 +35,18 @@ what users need; open an issue to argue for a different order.
    embedding pipeline.
 3. **Async Python SDK** and SDK publication on PyPI; image publication on each
    release (the workflow exists).
-4. **Scheduling.** One-time and cron runs with history and per-schedule limits.
-5. **Multi-agent workflows.** Sequential and parallel steps, a supervisor that
+4. **Multi-agent workflows.** Sequential and parallel steps, a supervisor that
    delegates to specialist agents with a delegation depth limit, shared task
    context, approval steps, and a combined budget and trace.
-6. **Skills and plugins.** A manifest format (metadata, version, permissions,
+5. **Skills and plugins.** A manifest format (metadata, version, permissions,
    dependencies), install and disable per instance, and execution of third-party
    code out of process in an isolated sandbox. Community skills will not run
    inside the API or worker process.
-7. **More tools.** Web search through configured providers, document processing,
+6. **More tools.** Web search through configured providers, document processing,
    database access through explicitly configured read-only connectors.
-8. **Webhooks** for run completion and approval requests.
-9. **OpenTelemetry export** of execution traces and HTTP spans.
-10. **Organizations** (shared agents within a team) on top of per-user ownership.
+7. **Outgoing webhooks** for run completion and approval requests.
+8. **OpenTelemetry export** of execution traces and HTTP spans.
+9. **Organizations** (shared agents within a team) on top of per-user ownership.
 
 ## Known limitations
 

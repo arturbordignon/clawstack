@@ -217,3 +217,29 @@ def test_knowledge_collection_round_trip(client: Client) -> None:
     )
     assert report["recall_at_k"] == 1.0
     assert client.collections.get(collection.id).chunk_count == ready.chunk_count
+
+
+def test_schedules(client: Client, server: str) -> None:
+    provider = next(p for p in client.providers.list() if p.kind == "scripted")
+    agent = client.agents.create(name="Reporter", provider_id=provider.id, model="scripted-echo")
+    cron = client.schedules.create(
+        agent_id=agent.id,
+        name="Weekly",
+        input="report",
+        kind="cron",
+        cron="0 8 * * mon",
+        timezone="Europe/Lisbon",
+    )
+    assert cron.next_run_at is not None
+    run = client.schedules.run_now(cron.id)
+    assert client.executions.wait(run.id, timeout=30).status == "succeeded"
+    assert [r.id for r in client.schedules.runs(cron.id)] == [run.id]
+
+    hook = client.schedules.create(agent_id=agent.id, name="Hook", input="event", kind="webhook")
+    assert hook.webhook_path is not None
+    response = httpx.post(server + hook.webhook_path, json={"id": 7})
+    assert response.status_code == 202
+    triggered = client.executions.get(response.json()["execution_id"])
+    assert triggered.trigger["type"] == "webhook"
+    client.schedules.delete(hook.id)
+    assert [s.name for s in client.schedules.list()] == ["Weekly"]
