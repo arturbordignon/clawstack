@@ -14,7 +14,12 @@ export default defineConfig({
     baseURL: "http://127.0.0.1:5174",
     trace: "retain-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } }],
+  projects: [
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
+    },
+  ],
   webServer: [
     {
       command: `uv run python ../../scripts/reset_test_database.py ${databaseUrl} && uv run clawstack --config e2e/clawstack.toml serve --migrate`,
