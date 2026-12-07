@@ -91,11 +91,12 @@ kind = "scripted"
         "--password-stdin",
         stdin=PASSWORD + "\n",
     )
+    log_path = root / "server.log"
+    log = log_path.open("w", encoding="utf-8")
     process = subprocess.Popen(  # noqa: S603 (fixed arguments)
         [sys.executable, "-m", "clawstack.cli", "--config", str(config), "serve"],
-        stdout=subprocess.PIPE,
+        stdout=log,
         stderr=subprocess.STDOUT,
-        text=True,
     )
     base = f"http://127.0.0.1:{port}"
     try:
@@ -107,14 +108,15 @@ kind = "scripted"
             except httpx.TransportError:
                 pass
             if process.poll() is not None:
-                raise RuntimeError(process.stdout.read() if process.stdout else "server exited")
+                raise RuntimeError(log_path.read_text(encoding="utf-8"))
             time.sleep(0.2)
         else:
-            raise RuntimeError("server did not become ready")
+            raise RuntimeError("server did not become ready:\n" + log_path.read_text("utf-8"))
         yield base
     finally:
         process.terminate()
         process.wait(timeout=15)
+        log.close()
 
 
 @pytest.fixture(scope="module")
