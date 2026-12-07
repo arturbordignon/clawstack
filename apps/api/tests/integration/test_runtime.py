@@ -251,6 +251,26 @@ async def test_budget_exhaustion(member: Api, scripted_provider: dict[str, Any])
     assert done["error_code"] == "budget_exceeded"
 
 
+async def test_empty_model_response_fails(
+    member: Api, scripted_provider: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from collections.abc import AsyncGenerator
+
+    from clawstack.providers.base import ChatRequest, Finish, StreamEvent, Usage
+    from clawstack.providers.scripted import ScriptedProvider
+
+    async def silent(self: ScriptedProvider, request: ChatRequest) -> AsyncGenerator[StreamEvent]:
+        yield Usage(10, 28)
+        yield Finish("stop")
+
+    monkeypatch.setattr(ScriptedProvider, "stream_chat", silent)
+    agent = await make_agent(member, scripted_provider)
+    done = await member.wait((await run(member, agent, "hello"))["id"])
+    assert done["status"] == "failed"
+    assert done["error_code"] == "empty_response"
+    assert done["output_tokens"] == 28
+
+
 async def test_structured_output_must_be_json(
     member: Api, scripted_provider: dict[str, Any]
 ) -> None:

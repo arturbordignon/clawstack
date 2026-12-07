@@ -136,7 +136,7 @@ A conversation runs one execution at a time; starting another returns 409.
 Execution statuses: `queued`, `running`, `awaiting_approval`, `succeeded`,
 `failed`, `cancelled`, `timed_out`. Failure codes in `error_code` include
 `max_iterations`, `max_tool_calls`, `budget_exceeded`, `timeout`,
-`provider_error`, `provider_unavailable`, `invalid_structured_output`,
+`provider_error`, `provider_unavailable`, `empty_response`, `invalid_structured_output`,
 `worker_lost`, `interrupted` and `internal_error`.
 
 ### Memories

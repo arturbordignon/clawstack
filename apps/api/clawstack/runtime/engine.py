@@ -319,6 +319,14 @@ class ExecutionEngine:
                             f"Token budget of {budget} exhausted",
                         )
                     if not response.tool_calls:
+                        if not response.text.strip():
+                            # Seen with small local models whose malformed tool calls the
+                            # server discards. An empty answer is not a success.
+                            raise Outcome(
+                                ExecutionStatus.FAILED,
+                                "empty_response",
+                                "The model returned neither text nor a tool call",
+                            )
                         _check_structured_output(snapshot, response.text)
                         return LoopResult(paused=False, output=response.text)
         finally:
