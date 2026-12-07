@@ -24,7 +24,9 @@ class MemoryUpdate(BaseModel):
 
 
 class MemoryOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(
+        from_attributes=True, json_schema_serialization_defaults_required=True
+    )
 
     id: uuid.UUID
     agent_id: uuid.UUID | None

@@ -91,6 +91,7 @@ def _serve(settings: Settings) -> None:
         host=settings.server.host,
         port=settings.server.port,
         log_config=None,
+        access_log=False,
         proxy_headers=True,
     )
 

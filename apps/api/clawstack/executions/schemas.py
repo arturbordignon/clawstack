@@ -19,7 +19,9 @@ class MessageRequest(BaseModel):
 
 
 class ExecutionOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(
+        from_attributes=True, json_schema_serialization_defaults_required=True
+    )
 
     id: uuid.UUID
     agent_id: uuid.UUID | None
@@ -48,7 +50,9 @@ class ExecutionDetail(ExecutionOut):
 
 
 class EventOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(
+        from_attributes=True, json_schema_serialization_defaults_required=True
+    )
 
     seq: int
     type: str
@@ -57,7 +61,9 @@ class EventOut(BaseModel):
 
 
 class ApprovalOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(
+        from_attributes=True, json_schema_serialization_defaults_required=True
+    )
 
     id: uuid.UUID
     execution_id: uuid.UUID
@@ -76,7 +82,9 @@ class ApprovalDecision(BaseModel):
 
 
 class ConversationOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(
+        from_attributes=True, json_schema_serialization_defaults_required=True
+    )
 
     id: uuid.UUID
     agent_id: uuid.UUID
@@ -91,7 +99,9 @@ class ConversationCreate(BaseModel):
 
 
 class MessageOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(
+        from_attributes=True, json_schema_serialization_defaults_required=True
+    )
 
     id: uuid.UUID
     seq: int

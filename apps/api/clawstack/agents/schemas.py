@@ -95,7 +95,9 @@ class AgentUpdate(BaseModel):
 
 
 class AgentOut(AgentFields):
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(
+        from_attributes=True, json_schema_serialization_defaults_required=True
+    )
 
     id: uuid.UUID
     name: str
@@ -107,6 +109,8 @@ class AgentOut(AgentFields):
 
 
 class AgentTemplate(AgentFields):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
     id: str
     name: str
     summary: str
