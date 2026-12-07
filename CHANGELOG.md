@@ -21,6 +21,10 @@ include breaking changes; they are listed under "Changed" or "Removed".
 - Schedules: one-time, interval, cron (five fields, IANA time zones, daylight
   saving aware) and webhook triggers, with a Schedules page and SDK methods.
 - Executions record what triggered them (`trigger`).
+- MCP server at `/mcp`: Claude Desktop, claude.ai, Claude Code, Codex and other
+  MCP clients can run agents, search knowledge and use memory with an API token,
+  on the user's own Claude or ChatGPT plan. An "AI apps" settings tab generates
+  the setup for each client.
 
 ### Changed
 

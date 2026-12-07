@@ -103,6 +103,13 @@ actions, and see afterwards exactly what happened.
 - A schedule that cannot start its run records why; after repeated failures it
   pauses itself. Users can pause, resume, run now and delete schedules.
 
+### Connected AI apps
+
+- Users can connect Claude Desktop, claude.ai, Claude Code, Codex or another MCP
+  client to CLAWSTACK with an API token. The app keeps running on the user's own
+  plan and can run their agents, search their knowledge and use their memory.
+- CLAWSTACK never asks for or stores Claude or ChatGPT logins.
+
 ### Providers
 
 - Kinds: Ollama, OpenAI-compatible, Anthropic, and a scripted test provider that

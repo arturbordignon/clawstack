@@ -42,6 +42,11 @@ injection) and limits what a manipulated model can do.
   stored only as a hash. Calls are rate limited per token, bodies are capped, and
   the body reaches the agent as untrusted data. Anyone holding the URL can start
   runs, so treat it as a credential and rotate it if it leaks.
+- **MCP endpoint.** `/mcp` requires an API token, refuses cross-site `Origin`
+  headers and exposes only owner-scoped tools. Connected apps cannot decide
+  approvals. Text returned by `search_knowledge` and `search_memory` is labeled as
+  data for the calling model. A token given to an MCP client has the same access
+  as the user's other API tokens; revoke it in Settings if the client is lost.
 - **Tenant isolation.** Every query on user-owned data filters by owner. Other
   users' resources return 404.
 - **Untrusted content.** The system prompt states that tool output is data, not

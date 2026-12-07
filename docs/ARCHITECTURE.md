@@ -35,6 +35,7 @@ clawstack/
   memory/         long-term memory, its service and memory tools
   knowledge/      collections, extraction, chunking, ingestion, retrieval, evaluation, knowledge_search
   scheduling/     schedules, cron parser, webhook triggers
+  mcp/            MCP server (JSON-RPC over Streamable HTTP) and the tools it offers
   chat/           conversations and messages
   executions/     execution records, trace events, approvals, SSE, usage
   runtime/        the bounded agent loop, context building, trace writer
@@ -149,6 +150,25 @@ the timeout, serializes the result and truncates it at 50,000 characters.
 Tools run inside the worker process. That is acceptable for the built-in tools,
 which are part of the codebase and reviewed. Third-party executable extensions
 will not run in-process; see the roadmap.
+
+## MCP server
+
+CLAWSTACK can be used from Claude and ChatGPT apps through MCP instead of the
+other way round. Consumer plans do not include API access, and third parties may
+not offer claude.ai login to reuse a subscription. MCP is the supported way for
+those apps to use outside tools: the app runs the model on the user's plan and
+calls CLAWSTACK as a connector.
+
+`mcp/protocol.py` is a small JSON-RPC handler (about 150 lines) rather than the
+official SDK, which would add a dozen dependencies to the server. It is
+stateless, so any API process can answer any request, and it only offers tools.
+The official SDK is a development dependency: an end-to-end test connects its
+client to a running server to check interoperability.
+
+The tools (`mcp/tools.py`) call the same services as the REST API, scoped to the
+token's owner. Running an agent goes through `start_execution`, so limits,
+approvals and traces apply. Approvals are deliberately not exposed: the calling
+model must not be able to approve its own actions.
 
 ## Schedules
 

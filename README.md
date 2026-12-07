@@ -6,7 +6,9 @@ Python SDK, approve sensitive tool calls, and inspect every model and tool call
 afterwards.
 
 It runs on your own hardware with local models through Ollama, or with any
-OpenAI-compatible endpoint or the Anthropic API.
+OpenAI-compatible endpoint or the Anthropic API. You can also keep using your
+Claude or ChatGPT plan: connect Claude Desktop, claude.ai, Claude Code or Codex
+to CLAWSTACK over MCP and they can use your agents, documents and memory.
 
 ![Execution trace with a model call, an approval wait and a tool call](docs/images/execution-trace.png)
 
@@ -83,6 +85,28 @@ deterministic check that needs no model at all, add a provider of type
 *Scripted (test model)*: it echoes messages and runs tools when you type
 `/tool calculator {"expression": "6*7"}`. It exists for tests and demos and is
 not a language model.
+
+## Use it from your Claude or ChatGPT app
+
+CLAWSTACK is an MCP server at `/mcp`. Connect it to the app you already pay for,
+and that app's model can run your CLAWSTACK agents, search your knowledge
+collections (with citable refs) and read and write your memory. Usage counts
+against your own plan; CLAWSTACK never handles your Claude or ChatGPT login.
+
+In the web UI open *Settings, AI apps*, create a token, and copy the setup for
+your client. For Claude Code it is one command:
+
+```sh
+claude mcp add --transport http clawstack https://clawstack.example.com/mcp \
+  --header "Authorization: Bearer cs_..."
+```
+
+Claude Desktop and claude.ai add it as a custom connector (sign-in method "API
+key", sent as `Authorization: Bearer`); they connect from Anthropic's servers, so
+the instance must be reachable over public HTTPS. Codex reads it from
+`~/.codex/config.toml` with `bearer_token_env_var`. Details: [docs/API.md](docs/API.md#mcp-server).
+
+![Connecting an AI app](docs/images/connect-ai-apps.png)
 
 ## Use it from Python
 

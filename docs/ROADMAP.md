@@ -23,30 +23,35 @@ what users need; open an issue to argue for a different order.
   pgvector storage, vector and hybrid search, verified citations, retrieval
   evaluation
 - Schedules: one-time, interval, cron with time zones, and incoming webhooks
+- MCP server so Claude and ChatGPT apps can use agents, knowledge and memory
 - REST API, SSE streaming, Python SDK (sync)
 - Web UI for all of the above
 - Docker image and Compose deployment, CI, browser end-to-end tests
 
 ## Next
 
-1. **Retrieval at larger scale.** Per-dimension HNSW indexes, an optional
+1. **Task inbox for connected apps.** Schedules that create tasks for the
+   user's own Claude Code or Codex to pick up over MCP and report back, so
+   scheduled work can run on the user's plan. OAuth for MCP, so claude.ai users
+   can connect without pasting a token.
+2. **Retrieval at larger scale.** Per-dimension HNSW indexes, an optional
    reranking model, scheduled re-crawling of URL sources.
-2. **Vector memory.** Optional embeddings for memory recall, reusing the RAG
+3. **Vector memory.** Optional embeddings for memory recall, reusing the RAG
    embedding pipeline.
-3. **Async Python SDK** and SDK publication on PyPI; image publication on each
+4. **Async Python SDK** and SDK publication on PyPI; image publication on each
    release (the workflow exists).
-4. **Multi-agent workflows.** Sequential and parallel steps, a supervisor that
+5. **Multi-agent workflows.** Sequential and parallel steps, a supervisor that
    delegates to specialist agents with a delegation depth limit, shared task
    context, approval steps, and a combined budget and trace.
-5. **Skills and plugins.** A manifest format (metadata, version, permissions,
+6. **Skills and plugins.** A manifest format (metadata, version, permissions,
    dependencies), install and disable per instance, and execution of third-party
    code out of process in an isolated sandbox. Community skills will not run
    inside the API or worker process.
-6. **More tools.** Web search through configured providers, document processing,
+7. **More tools.** Web search through configured providers, document processing,
    database access through explicitly configured read-only connectors.
-7. **Outgoing webhooks** for run completion and approval requests.
-8. **OpenTelemetry export** of execution traces and HTTP spans.
-9. **Organizations** (shared agents within a team) on top of per-user ownership.
+8. **Outgoing webhooks** for run completion and approval requests.
+9. **OpenTelemetry export** of execution traces and HTTP spans.
+10. **Organizations** (shared agents within a team) on top of per-user ownership.
 
 ## Known limitations
 

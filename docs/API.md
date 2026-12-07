@@ -225,6 +225,55 @@ disables itself. Each run's `trigger` field says what started it.
 With `agent_id`, results include memories shared with all your agents plus that
 agent's own.
 
+## MCP server
+
+`POST /mcp` implements the [Model Context Protocol](https://modelcontextprotocol.io)
+over Streamable HTTP, so MCP clients (Claude Desktop, claude.ai custom
+connectors, Claude Code, Codex and others) can use CLAWSTACK. The client's own
+model decides when to call the tools and runs on the user's own plan.
+
+- **Authentication:** a CLAWSTACK API token in `Authorization: Bearer cs_...`.
+  Missing or invalid tokens get 401 with `WWW-Authenticate: Bearer`.
+- **Transport:** stateless. Each POST carries one JSON-RPC message and receives
+  one JSON response; notifications get 202. `GET /mcp` returns 405 because the
+  server never pushes messages. Requests with an `Origin` header from another
+  site are refused (DNS rebinding protection).
+- **Protocol:** the `initialize` handshake, revisions `2024-11-05` through
+  `2025-11-25`. Clients that first probe `server/discover` receive -32601 and
+  fall back to the handshake. Only the `tools` capability is offered.
+
+| Tool | What it does |
+| --- | --- |
+| `list_agents` | The user's active agents |
+| `run_agent` | Runs an agent by name or id (optionally continuing a conversation) and waits up to `wait_seconds` (default 60) for its answer. The run uses the agent's own provider, tools, limits and approvals, and is recorded with `trigger.type = "mcp"` |
+| `get_run` | Status and answer of a run |
+| `list_collections` | The user's knowledge collections |
+| `search_knowledge` | Searches all or named collections; results carry citation refs |
+| `search_memory`, `save_memory` | Read and add long-term memory (saved with `source.type = "mcp"`) |
+
+There is no tool to decide approvals: a run that needs approval reports
+`awaiting_approval`, and the user decides in the web UI. Every tool is scoped to
+the token's owner.
+
+Setup examples (replace the URL and token):
+
+```sh
+# Claude Code
+claude mcp add --transport http clawstack https://clawstack.example.com/mcp \
+  --header "Authorization: Bearer cs_..."
+```
+
+```toml
+# Codex: ~/.codex/config.toml, with CLAWSTACK_TOKEN set in the environment
+[mcp_servers.clawstack]
+url = "https://clawstack.example.com/mcp"
+bearer_token_env_var = "CLAWSTACK_TOKEN"
+```
+
+Claude Desktop and claude.ai: add a custom connector with the URL, choose the
+"API key" sign-in method and send it as "Authorization: Bearer". These connect
+from Anthropic's servers and need a public HTTPS address on port 443.
+
 ## Streaming
 
 `GET /executions/{id}/stream` returns `text/event-stream`:
