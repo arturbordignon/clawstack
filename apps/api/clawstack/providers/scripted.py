@@ -10,7 +10,7 @@ Rules, applied to the conversation:
 
 import asyncio
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 
 from clawstack.providers.base import (
     ChatProvider,
@@ -31,7 +31,7 @@ class ScriptedProvider(ChatProvider):
     async def list_models(self) -> list[ModelInfo]:
         return [ModelInfo(id=MODEL_ID, description="Deterministic test model, not an LLM")]
 
-    async def stream_chat(self, request: ChatRequest) -> AsyncIterator[StreamEvent]:
+    async def stream_chat(self, request: ChatRequest) -> AsyncGenerator[StreamEvent]:
         prompt_tokens = sum(len(m.content.split()) for m in request.messages)
         last = request.messages[-1] if request.messages else None
         call = _requested_tool_call(request) if last and last.role == "user" else None

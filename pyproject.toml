@@ -47,5 +47,3 @@ explicit_package_bases = true
 module = ["keyring", "keyring.*"]
 ignore_missing_imports = true
 
-[tool.pytest.ini_options]
-addopts = "-ra --strict-markers"

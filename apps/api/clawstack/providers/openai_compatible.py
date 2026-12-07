@@ -2,7 +2,7 @@
 (OpenAI, vLLM, LM Studio, llama.cpp server, OpenRouter and others)."""
 
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -48,7 +48,7 @@ class OpenAICompatibleProvider(ChatProvider):
             raise error_from_response(response, response.content)
         return [ModelInfo(id=m["id"]) for m in response.json().get("data", [])]
 
-    async def stream_chat(self, request: ChatRequest) -> AsyncIterator[StreamEvent]:
+    async def stream_chat(self, request: ChatRequest) -> AsyncGenerator[StreamEvent]:
         partial: dict[int, _PartialCall] = {}
         finish_reason = "stop"
         try:

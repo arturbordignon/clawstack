@@ -6,7 +6,7 @@ these types, which keeps agent execution independent of the model provider.
 
 import json
 from abc import ABC, abstractmethod
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
@@ -102,7 +102,7 @@ class ChatProvider(ABC):
     async def list_models(self) -> list[ModelInfo]: ...
 
     @abstractmethod
-    def stream_chat(self, request: ChatRequest) -> AsyncIterator[StreamEvent]: ...
+    def stream_chat(self, request: ChatRequest) -> AsyncGenerator[StreamEvent]: ...
 
     async def aclose(self) -> None:
         if self._owns_client:

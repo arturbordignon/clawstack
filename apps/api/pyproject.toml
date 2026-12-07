@@ -34,4 +34,4 @@ packages = ["clawstack"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
-markers = ["db: needs a PostgreSQL database (CLAWSTACK_TEST_DATABASE_URL)"]
+filterwarnings = ["error"]

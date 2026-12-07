@@ -2,7 +2,7 @@
 consumer subscriptions do not grant API access."""
 
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from typing import Any
 
 import httpx
@@ -49,7 +49,7 @@ class AnthropicProvider(ChatProvider):
             for m in response.json().get("data", [])
         ]
 
-    async def stream_chat(self, request: ChatRequest) -> AsyncIterator[StreamEvent]:
+    async def stream_chat(self, request: ChatRequest) -> AsyncGenerator[StreamEvent]:
         blocks: dict[int, dict[str, Any]] = {}
         input_tokens = 0
         output_tokens = 0
