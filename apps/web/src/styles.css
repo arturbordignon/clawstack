@@ -1,0 +1,79 @@
+@import "tailwindcss";
+@import "@fontsource-variable/hanken-grotesk";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Hanken Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --color-paper: #f5f6f8;
+  --color-surface: #ffffff;
+  --color-sunken: #eceef2;
+  --color-ink: #16202c;
+  --color-muted: #5d6776;
+  --color-faint: #8a93a1;
+  --color-rule: #dce0e6;
+  --color-signal: #2e48f0;
+  --color-signal-soft: #e6eafe;
+
+  --color-run: #b77900;
+  --color-ok: #1b8a55;
+  --color-bad: #cf3b3b;
+  --color-gate: #7446d6;
+  --color-idle: #7d8696;
+
+  --radius-control: 6px;
+  --radius-panel: 10px;
+
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.1rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.35rem;
+}
+
+@layer base {
+  .dark {
+    --color-paper: #11151b;
+    --color-surface: #171c24;
+    --color-sunken: #0c0f14;
+    --color-ink: #e4e8ee;
+    --color-muted: #9aa4b2;
+    --color-faint: #6c7584;
+    --color-rule: #27303c;
+    --color-signal: #7088ff;
+    --color-signal-soft: #1d2440;
+    --color-run: #e0a53b;
+    --color-ok: #45c08a;
+    --color-bad: #f06b6b;
+    --color-gate: #a685f5;
+    --color-idle: #8a93a1;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    background: var(--color-paper);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-signal);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--color-signal-soft);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
