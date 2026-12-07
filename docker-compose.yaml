@@ -1,0 +1,85 @@
+# Self-hosted CLAWSTACK. Before the first start, create the secrets:
+#   ./scripts/init-docker-secrets.sh
+# Then:
+#   docker compose up -d                      # API on http://127.0.0.1:8000
+#   docker compose --profile ollama up -d     # also run Ollama with a small local model
+name: clawstack
+
+x-clawstack: &clawstack
+  build:
+    context: .
+    dockerfile: deployments/docker/Dockerfile
+  image: clawstack:local
+  restart: unless-stopped
+  environment:
+    CLAWSTACK_CONFIG: /etc/clawstack/clawstack.toml
+  secrets:
+    - postgres_password
+    - encryption_key
+  volumes:
+    - ./deployments/docker/clawstack.toml:/etc/clawstack/clawstack.toml:ro
+    - clawstack-data:/data
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: clawstack
+      POSTGRES_DB: clawstack
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U clawstack"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  api:
+    <<: *clawstack
+    command: ["clawstack", "serve", "--migrate"]
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  worker:
+    <<: *clawstack
+    command: ["clawstack", "worker"]
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ollama"]
+    restart: unless-stopped
+    volumes:
+      - ollama-models:/root/.ollama
+
+  ollama-pull:
+    image: ollama/ollama:latest
+    profiles: ["ollama"]
+    environment:
+      OLLAMA_HOST: ollama:11434
+    entrypoint: ["ollama", "pull", "${CLAWSTACK_OLLAMA_MODEL:-qwen2.5:1.5b}"]
+    depends_on:
+      - ollama
+    restart: on-failure
+
+secrets:
+  postgres_password:
+    file: ./deployments/docker/secrets/postgres_password
+  encryption_key:
+    file: ./deployments/docker/secrets/encryption_key
+
+volumes:
+  postgres-data:
+  clawstack-data:
+  ollama-models:

@@ -32,3 +32,4 @@ secrets/
 .vscode/
 .DS_Store
 /.e2e-data/
+deployments/docker/secrets/

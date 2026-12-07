@@ -1,0 +1,17 @@
+# Configuration for the Docker Compose deployment. Secrets come from Docker
+# secrets mounted at /run/secrets; see docker-compose.yaml.
+
+[database]
+url = "postgresql+psycopg://clawstack@postgres:5432/clawstack"
+password_secret = "postgres_password"
+
+[worker]
+# The compose file runs a separate worker service.
+embedded = false
+
+[providers]
+default = "ollama"
+
+[providers.ollama]
+kind = "ollama"
+base_url = "http://ollama:11434"
