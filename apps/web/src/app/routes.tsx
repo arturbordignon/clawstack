@@ -78,6 +78,20 @@ export const routes: RouteObject[] = [
         ),
       },
       {
+        path: "knowledge",
+        lazy: page(
+          () => import("@/features/knowledge/KnowledgePage"),
+          (m) => m.KnowledgePage,
+        ),
+      },
+      {
+        path: "knowledge/:collectionId",
+        lazy: page(
+          () => import("@/features/knowledge/CollectionPage"),
+          (m) => m.CollectionPage,
+        ),
+      },
+      {
         path: "memory",
         lazy: page(
           () => import("@/features/memory/MemoryPage"),

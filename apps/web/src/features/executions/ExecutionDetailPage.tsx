@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Code, ErrorNote, Loading, PageHeader, Panel } from "@/components/ui/page";
 import { ACTIVE_STATUSES, StatusBadge } from "@/components/ui/status";
 import { ApprovalCard } from "@/features/approvals/ApprovalCard";
+import { asCitations, Sources } from "@/features/knowledge/Sources";
 import { useQuery } from "@tanstack/react-query";
 import { get } from "@/lib/api/client";
 import { formatCost, formatDateTime, formatDuration, shortId } from "@/lib/format";
@@ -30,6 +31,7 @@ export function ExecutionDetailPage() {
   const e = execution.data;
   const snapshot = e.agent_snapshot as { name?: string; limits?: Record<string, number | null> };
   const active = ACTIVE_STATUSES.includes(e.status);
+  const citations = asCitations(e.citations);
 
   return (
     <>
@@ -126,7 +128,10 @@ export function ExecutionDetailPage() {
         <Panel className="px-5 py-4">
           <h2 className="mb-3 font-semibold">Final response</h2>
           {e.output ? (
-            <p className="text-sm whitespace-pre-wrap">{e.output}</p>
+            <>
+              <p className="text-sm whitespace-pre-wrap">{e.output}</p>
+              {citations ? <Sources citations={citations} className="mt-4" /> : null}
+            </>
           ) : (
             <p className="text-sm text-muted">
               {active ? "Not finished yet." : "No response was produced."}

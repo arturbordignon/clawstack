@@ -132,6 +132,18 @@ export function buildTimeline(events: TraceEvent[], now: number = Date.now()): T
       case "memory_recall":
         rows.push(marker(event, "Memory recall", `${String(data.count)} found`));
         break;
+      case "citations": {
+        const verified = (data.sources as unknown[] | undefined)?.length ?? 0;
+        const unverified = (data.unverified as unknown[] | undefined)?.length ?? 0;
+        rows.push(
+          marker(
+            event,
+            "Citations",
+            `${verified} verified${unverified ? `, ${unverified} unverified` : ""}`,
+          ),
+        );
+        break;
+      }
       case "execution_finished":
         finished = true;
         rows.push(marker(event, "Finished", String(data.status)));

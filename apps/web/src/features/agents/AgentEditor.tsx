@@ -7,6 +7,8 @@ import { Switch } from "@/components/ui/switch";
 import type { Agent, Tool } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
+import { CollectionPicker } from "@/features/knowledge/CollectionPicker";
+
 import { useAgentMutations } from "./api";
 import { toDraft, toUpdate, type AgentDraft, type ToolDraft } from "./draft";
 import { ModelPicker } from "./ModelPicker";
@@ -164,7 +166,12 @@ export function AgentEditor({ agent, catalog }: { agent: Agent; catalog: Tool[] 
                     </label>
                   ) : null}
                 </div>
-                {state.enabled && configurable ? (
+                {state.enabled && tool.name === "knowledge_search" ? (
+                  <CollectionPicker
+                    configText={state.configText}
+                    onChange={(configText) => setTool(tool.name, { configText })}
+                  />
+                ) : state.enabled && configurable ? (
                   <Field
                     label="Configuration (JSON)"
                     className="mt-3"

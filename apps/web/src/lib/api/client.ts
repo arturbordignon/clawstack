@@ -50,6 +50,31 @@ export const post = <T>(path: string, body?: unknown) => api<T>("POST", path, bo
 export const patch = <T>(path: string, body: unknown) => api<T>("PATCH", path, body);
 export const del = (path: string) => api<undefined>("DELETE", path);
 
+/** Uploads a file as the raw request body, as the documents endpoint expects. */
+export async function uploadFile<T>(path: string, file: File): Promise<T> {
+  const response = await fetch(`${API_BASE}${path}`, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: {
+      "X-Clawstack-Client": "web",
+      "Content-Type": file.type || "application/octet-stream",
+    },
+    body: file,
+  });
+  const payload: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    const error = (payload as { error?: { code?: string; message?: string; details?: unknown } })
+      ?.error;
+    throw new ApiError(
+      response.status,
+      error?.code ?? `http_${response.status}`,
+      error?.message ?? response.statusText,
+      error?.details,
+    );
+  }
+  return payload as T;
+}
+
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     const details = Array.isArray(error.details)

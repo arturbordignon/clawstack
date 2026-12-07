@@ -25,6 +25,7 @@ export function followExecution(
     "approval_requested",
     "approval_decided",
     "execution_paused",
+    "citations",
     "execution_finished",
   ];
   for (const type of traceTypes) {
