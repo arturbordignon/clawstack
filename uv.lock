@@ -13,6 +13,7 @@ resolution-markers = [
 [manifest]
 members = [
     "clawstack",
+    "clawstack-sdk",
     "clawstack-workspace",
 ]
 
@@ -313,6 +314,17 @@ requires-dist = [
 provides-extras = ["keyring"]
 
 [[package]]
+name = "clawstack-sdk"
+version = "0.1.0"
+source = { editable = "packages/python-sdk" }
+dependencies = [
+    { name = "httpx" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "httpx", specifier = ">=0.29.0" }]
+
+[[package]]
 name = "clawstack-workspace"
 version = "0.1.0"
 source = { virtual = "." }
@@ -320,6 +332,7 @@ source = { virtual = "." }
 [package.dev-dependencies]
 dev = [
     { name = "clawstack" },
+    { name = "clawstack-sdk" },
     { name = "mypy" },
     { name = "pytest" },
     { name = "ruff" },
@@ -330,6 +343,7 @@ dev = [
 [package.metadata.requires-dev]
 dev = [
     { name = "clawstack", editable = "apps/api" },
+    { name = "clawstack-sdk", editable = "packages/python-sdk" },
     { name = "mypy", specifier = ">=2.4.1" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "ruff", specifier = ">=0.17.6" },

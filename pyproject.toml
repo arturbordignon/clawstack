@@ -8,14 +8,16 @@ requires-python = ">=3.12"
 package = false
 
 [tool.uv.workspace]
-members = ["apps/api"]
+members = ["apps/api", "packages/python-sdk"]
 
 [tool.uv.sources]
 clawstack = { workspace = true }
+clawstack-sdk = { workspace = true }
 
 [dependency-groups]
 dev = [
     "clawstack",
+    "clawstack-sdk",
     "mypy>=2.4.1",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
@@ -47,3 +49,7 @@ explicit_package_bases = true
 module = ["keyring", "keyring.*"]
 ignore_missing_imports = true
 
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["error"]

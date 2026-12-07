@@ -1,0 +1,142 @@
+"""Response models. Unknown fields are ignored so newer servers stay compatible."""
+
+import dataclasses
+from dataclasses import dataclass, field
+from typing import Any, Self
+
+
+class _Model:
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Self:
+        names = {f.name for f in dataclasses.fields(cls)}  # type: ignore[arg-type]
+        return cls(**{k: v for k, v in data.items() if k in names})
+
+
+TERMINAL_STATUSES = frozenset({"succeeded", "failed", "cancelled", "timed_out"})
+
+
+@dataclass(frozen=True)
+class Provider(_Model):
+    id: str
+    name: str
+    kind: str
+    base_url: str
+    enabled: bool
+    has_api_key: bool = False
+    managed_by_config: bool = False
+    last_check_ok: bool | None = None
+    last_error: str | None = None
+
+
+@dataclass(frozen=True)
+class Agent(_Model):
+    id: str
+    name: str
+    provider_id: str | None
+    model: str
+    status: str
+    description: str = ""
+    instructions: str = ""
+    personality: str = ""
+    goals: list[str] = field(default_factory=list)
+    tools: list[dict[str, Any]] = field(default_factory=list)
+    model_params: dict[str, Any] = field(default_factory=dict)
+    memory: dict[str, Any] = field(default_factory=dict)
+    limits: dict[str, Any] = field(default_factory=dict)
+    response_schema: dict[str, Any] | None = None
+    avatar: str = ""
+    created_at: str = ""
+    updated_at: str = ""
+
+
+@dataclass(frozen=True)
+class Execution(_Model):
+    id: str
+    agent_id: str | None
+    conversation_id: str
+    status: str
+    input: str
+    output: str | None = None
+    error_code: str | None = None
+    error_message: str | None = None
+    provider_name: str = ""
+    model: str = ""
+    iterations: int = 0
+    tool_call_count: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cost_estimate_usd: str | None = None
+    active_ms: int = 0
+    queued_at: str = ""
+    started_at: str | None = None
+    finished_at: str | None = None
+
+    @property
+    def is_terminal(self) -> bool:
+        return self.status in TERMINAL_STATUSES
+
+
+@dataclass(frozen=True)
+class TraceEvent(_Model):
+    seq: int
+    type: str
+    payload: dict[str, Any]
+    created_at: str
+
+
+@dataclass(frozen=True)
+class StreamEvent:
+    """One Server-Sent Event. ``seq`` is set for persisted trace events and
+    ``None`` for ephemeral ``delta`` events and the final ``end`` event."""
+
+    type: str
+    data: dict[str, Any]
+    seq: int | None = None
+
+
+@dataclass(frozen=True)
+class Approval(_Model):
+    id: str
+    execution_id: str
+    tool_call_id: str
+    tool_name: str
+    arguments: dict[str, Any]
+    status: str
+    note: str | None = None
+    decided_at: str | None = None
+    created_at: str = ""
+
+
+@dataclass(frozen=True)
+class Conversation(_Model):
+    id: str
+    agent_id: str
+    title: str
+    created_at: str = ""
+    updated_at: str = ""
+
+
+@dataclass(frozen=True)
+class Message(_Model):
+    id: str
+    seq: int
+    role: str
+    content: str
+    tool_calls: list[dict[str, Any]] = field(default_factory=list)
+    tool_call_id: str | None = None
+    tool_name: str | None = None
+    is_error: bool = False
+    execution_id: str | None = None
+    created_at: str = ""
+
+
+@dataclass(frozen=True)
+class Memory(_Model):
+    id: str
+    kind: str
+    content: str
+    agent_id: str | None = None
+    source: dict[str, Any] = field(default_factory=dict)
+    expires_at: str | None = None
+    created_at: str = ""
+    updated_at: str = ""
