@@ -18,16 +18,18 @@ what users need; open an issue to argue for a different order.
 - Tools: calculator, current time, workspace files, HTTP fetch with allowlist
   and SSRF protection, memory search and save
 - Long-term memory with scoping, provenance, expiry and full-text search
+- Knowledge retrieval: collections, ingestion of PDF, DOCX, Markdown, HTML, text,
+  CSV, JSON and URLs, three chunking strategies, embeddings through providers,
+  pgvector storage, vector and hybrid search, verified citations, retrieval
+  evaluation
 - REST API, SSE streaming, Python SDK (sync)
 - Web UI for all of the above
 - Docker image and Compose deployment, CI, browser end-to-end tests
 
 ## Next
 
-1. **RAG.** Document ingestion (PDF, DOCX, TXT, Markdown, HTML, CSV, JSON),
-   chunking strategies, embeddings through the provider abstraction, pgvector
-   indexing, retrieval as a tool with citations that point to stored source
-   chunks, and a retrieval evaluation dataset with measured recall.
+1. **Retrieval at larger scale.** Per-dimension HNSW indexes, an optional
+   reranking model, scheduled re-crawling of URL sources.
 2. **Vector memory.** Optional embeddings for memory recall, reusing the RAG
    embedding pipeline.
 3. **Async Python SDK** and SDK publication on PyPI; image publication on each
@@ -54,4 +56,7 @@ what users need; open an issue to argue for a different order.
   in front of internet-facing deployments.
 - Each open SSE stream holds a database connection.
 - Structured output is checked to be JSON, not validated against the schema.
+- Knowledge search scans chunks exactly; very large collections will be slow
+  until ANN indexes are added.
+- Scanned PDFs without a text layer produce no text (no OCR).
 - Small local models follow tool-calling instructions inconsistently.

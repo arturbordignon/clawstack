@@ -11,8 +11,8 @@ OpenAI-compatible endpoint or the Anthropic API.
 ![Execution trace with a model call, an approval wait and a tool call](docs/images/execution-trace.png)
 
 > **Status: early development (0.1.0).** The runtime, tools, memory, approvals,
-> SDK and web UI described below work and are tested. Retrieval (RAG), multi-agent
-> teams, scheduling and installable skills are not built yet; see the
+> knowledge retrieval, SDK and web UI described below work and are tested.
+> Multi-agent teams, scheduling and installable skills are not built yet; see the
 > [roadmap](docs/ROADMAP.md). Expect breaking changes before 1.0.
 
 ## What it does
@@ -31,6 +31,12 @@ OpenAI-compatible endpoint or the Anthropic API.
   in code, never delegated to the prompt.
 - **Long-term memory** per user, optionally scoped to one agent, with provenance,
   expiry and full-text search. Agents can recall it automatically.
+- **Knowledge retrieval (RAG).** Upload PDF, DOCX, Markdown, HTML, text, CSV and
+  JSON files or add web pages to a collection. They are chunked (three
+  strategies), embedded with a model you choose and stored in PostgreSQL with
+  pgvector. Agents search with the `knowledge_search` tool; citations in answers
+  are checked against the passages actually retrieved, and anything else is
+  flagged as unverified. A built-in evaluation reports recall@k and MRR.
 - **Traces.** Each run records an ordered trace of model calls, tool calls,
   retries, approvals and errors, with token counts and durations. The web UI shows
   it as a timeline; the API streams it live over Server-Sent Events.
@@ -50,9 +56,10 @@ cd clawstack
 docker compose --profile ollama up -d
 ```
 
-This starts PostgreSQL, the API with the web UI, a worker, and Ollama. A one-off
-container pulls `qwen2.5:1.5b` (about 1 GB); choose another model with
-`CLAWSTACK_OLLAMA_MODEL=llama3.2:3b docker compose --profile ollama up -d`.
+This starts PostgreSQL (with pgvector), the API with the web UI, a worker, and
+Ollama. A one-off container pulls the chat model `qwen2.5:1.5b` (about 1 GB) and
+the embedding model `nomic-embed-text` (about 270 MB). Choose others with
+`CLAWSTACK_OLLAMA_MODEL` and `CLAWSTACK_OLLAMA_EMBED_MODEL`.
 Leave out `--profile ollama` if you will use a remote provider.
 
 Open http://127.0.0.1:8000, create the administrator account, then:
@@ -62,8 +69,13 @@ Open http://127.0.0.1:8000, create the administrator account, then:
 2. **Agents, New agent:** pick *Personal assistant*, provider `ollama` and the
    model you pulled.
 3. **Chat:** ask it something that needs the calculator or the clock.
+4. **Knowledge:** create a collection with provider `ollama` and model
+   `nomic-embed-text`, upload documents, then give an agent the
+   `knowledge_search` tool and pick the collection.
 
-Small local models call tools less reliably than large hosted ones. For a fully
+Small local models call tools less reliably than large hosted ones. In our
+tests a 0.5B model often answered without searching; use a 7B or larger model,
+or a hosted one, for agents that depend on retrieval. For a fully
 deterministic check that needs no model at all, add a provider of type
 *Scripted (test model)*: it echoes messages and runs tools when you type
 `/tool calculator {"expression": "6*7"}`. It exists for tests and demos and is
@@ -103,6 +115,8 @@ Create a token under *Settings, API tokens*. The REST API is documented in
 | Chat with an approval request | Agent configuration |
 | --- | --- |
 | ![Chat](docs/images/chat-approval.png) | ![Agent editor](docs/images/agent-editor.png) |
+| **Knowledge collection** | **Executions** |
+| ![Knowledge](docs/images/knowledge-documents.png) | ![Executions](docs/images/executions.png) |
 
 ## How it fits together
 

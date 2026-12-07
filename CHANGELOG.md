@@ -7,6 +7,31 @@ include breaking changes; they are listed under "Changed" or "Removed".
 
 ## [Unreleased]
 
+### Added
+
+- Knowledge collections: upload PDF, DOCX, Markdown, HTML, text, CSV and JSON
+  files or add web pages; background ingestion with three chunking strategies;
+  embeddings through Ollama or OpenAI-compatible providers; storage with
+  pgvector; vector and hybrid search; a retrieval evaluation endpoint.
+- `knowledge_search` tool. Citations in answers are checked against retrieved
+  passages and stored on the execution with any unverified refs.
+- Embeddings in the provider abstraction.
+- Knowledge pages in the web UI and knowledge methods in the Python SDK.
+- Runs whose final model response is empty fail with `empty_response`.
+
+### Changed
+
+- PostgreSQL images are now `pgvector/pgvector:pg17`. An existing data volume
+  from `postgres:17` works, but PostgreSQL may warn about a collation version
+  mismatch; run `ALTER DATABASE <name> REFRESH COLLATION VERSION` for each
+  database.
+
+### Fixed
+
+- The foreign key from `messages.execution_id` to `executions` was never created
+  by the initial migration. The knowledge migration adds it.
+- Chat showed a finished model call's text twice for a moment.
+
 ## [0.1.0] - 2026-12-07
 
 First development release.

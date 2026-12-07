@@ -139,6 +139,50 @@ Execution statuses: `queued`, `running`, `awaiting_approval`, `succeeded`,
 `provider_error`, `provider_unavailable`, `empty_response`, `invalid_structured_output`,
 `worker_lost`, `interrupted` and `internal_error`.
 
+### Knowledge
+
+| Method and path | Description |
+| --- | --- |
+| `GET, POST /collections` | List or create collections: `{"name", "embedding_provider_id", "embedding_model", "chunking", "retrieval_mode"}` |
+| `GET, PATCH, DELETE /collections/{id}` | Read, update or delete. Changing the embedding model or chunking reprocesses every document |
+| `GET /collections/{id}/documents` | Documents with `status` (`pending`, `processing`, `ready`, `failed`) and `error` |
+| `POST /collections/{id}/documents?filename=` | Upload a file as the raw request body (202). The filename extension selects the format |
+| `POST /collections/{id}/documents/from-url` | Fetch a public page or file: `{"url": "https://..."}` (202) |
+| `GET, DELETE /documents/{id}` | Read or delete a document |
+| `POST /documents/{id}/reprocess` | Extract, chunk and embed again |
+| `GET /documents/{id}/chunks` | Chunks with character offsets and `location` (`page`, `heading`) |
+| `POST /collections/{id}/search` | `{"query", "limit": 5, "mode": "hybrid"\|"vector"}`; hits carry a citation `ref` |
+| `POST /collections/{id}/evaluate` | `{"cases": [{"query", "expected": ["text"]}], "limit"}`; returns `recall_at_k`, `mrr` and per-case ranks |
+
+Uploads are capped at `knowledge.max_upload_bytes` (20 MB by default). Supported
+formats: `.txt`, `.md`, `.html`, `.csv`, `.json`, `.pdf`, `.docx`.
+
+```sh
+curl -X POST "$URL/api/v1/collections/$ID/documents?filename=handbook.pdf" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/pdf" \
+  --data-binary @handbook.pdf
+```
+
+`chunking`: `{"strategy": "recursive" | "markdown" | "fixed", "chunk_size": 1000,
+"chunk_overlap": 150}`, sizes in characters. Search scores are cosine
+similarities in vector mode and Reciprocal Rank Fusion scores in hybrid mode;
+compare them only within one result list.
+
+#### Citations
+
+An agent with `knowledge_search` cites passages as `[c:0123abcd45]`. When the run
+succeeds, `GET /executions/{id}` includes:
+
+```json
+{"citations": {"sources": [{"ref": "c:0123abcd45", "document": "Leave policy",
+  "document_id": "...", "chunk_id": "...", "location": {"heading": "..."}, "text": "..."}],
+  "unverified": [], "retrieved": 5}}
+```
+
+`sources` are refs that `knowledge_search` returned in the conversation;
+`unverified` are refs in the answer that it did not return. The trace has a
+`citations` event with the same content.
+
 ### Memories
 
 | Method and path | Description |
@@ -174,7 +218,7 @@ data: {}
 
 Trace event types: `execution_queued`, `execution_started`, `memory_recall`,
 `model_call`, `model_retry`, `tool_call`, `tool_result`, `tool_denied`,
-`approval_requested`, `approval_decided`, `execution_paused`,
+`approval_requested`, `approval_decided`, `execution_paused`, `citations`,
 `execution_finished`. Tool arguments and results in events are previews (up to
 2,000 characters) with sensitive keys redacted; the full tool output is in the
 conversation messages.

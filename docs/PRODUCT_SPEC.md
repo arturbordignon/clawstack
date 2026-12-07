@@ -78,6 +78,21 @@ actions, and see afterwards exactly what happened.
 - With automatic recall, matching memories are added to the context before each
   run and the recall is recorded in the trace.
 
+### Knowledge
+
+- A collection belongs to one user and is embedded with one provider and model
+  (Ollama or OpenAI-compatible; Anthropic offers no embeddings API).
+- Documents are added by upload (PDF, DOCX, Markdown, HTML, text, CSV, JSON, up to
+  20 MB by default) or from a public URL, and processed in the background. A
+  document that cannot be read fails with a reason; duplicates are rejected.
+- Users can browse a document's chunks, search a collection, run an evaluation
+  with their own labeled questions, and change chunking or the model (which
+  reprocesses everything).
+- Agents search only the collections configured on their `knowledge_search` tool,
+  and only collections their owner has.
+- Answers cite passages. The run shows which citations match retrieved passages
+  and flags the rest; it never presents an unretrieved ref as a source.
+
 ### Providers
 
 - Kinds: Ollama, OpenAI-compatible, Anthropic, and a scripted test provider that
@@ -88,5 +103,5 @@ actions, and see afterwards exactly what happened.
 
 ## Out of scope for 0.1
 
-Retrieval over documents, multi-agent workflows, scheduling, installable skills,
-webhooks and organizations. See the roadmap.
+Multi-agent workflows, scheduling, installable skills, webhooks and
+organizations. See the roadmap.

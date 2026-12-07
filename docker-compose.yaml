@@ -68,7 +68,13 @@ services:
     profiles: ["ollama"]
     environment:
       OLLAMA_HOST: ollama:11434
-    entrypoint: ["ollama", "pull", "${CLAWSTACK_OLLAMA_MODEL:-qwen2.5:1.5b}"]
+      CHAT_MODEL: ${CLAWSTACK_OLLAMA_MODEL:-qwen2.5:1.5b}
+      EMBED_MODEL: ${CLAWSTACK_OLLAMA_EMBED_MODEL:-nomic-embed-text}
+    # A chat model with tool calling, and an embedding model for knowledge collections.
+    entrypoint:
+      - sh
+      - -c
+      - ollama pull "$$CHAT_MODEL" && ollama pull "$$EMBED_MODEL"
     depends_on:
       - ollama
     restart: on-failure

@@ -11,7 +11,7 @@ with the code; if they disagree, the code wins and this file has a bug.
 | Worker | `apps/api/clawstack/worker` | Claims queued executions and runs the agent loop |
 | Web UI | `apps/web` | React single-page app talking to `/api/v1` |
 | Python SDK | `packages/python-sdk` | Typed client for the public API |
-| Database | PostgreSQL 15+ | All state: definitions, queue, traces, memory, audit log |
+| Database | PostgreSQL 15+ with pgvector | All state: definitions, queue, traces, memory, documents and embeddings, audit log |
 
 The worker is a module of the server package, not a separate app: it shares
 the domain code and runs either inside the API process (`worker.embedded = true`,
@@ -33,6 +33,7 @@ clawstack/
   agents/         agent definitions, templates, limit resolution
   tools/          tool interface, registry, built-in tools
   memory/         long-term memory, its service and memory tools
+  knowledge/      collections, extraction, chunking, ingestion, retrieval, evaluation, knowledge_search
   chat/           conversations and messages
   executions/     execution records, trace events, approvals, SSE, usage
   runtime/        the bounded agent loop, context building, trace writer
@@ -148,6 +149,46 @@ Tools run inside the worker process. That is acceptable for the built-in tools,
 which are part of the codebase and reviewed. Third-party executable extensions
 will not run in-process; see the roadmap.
 
+## Knowledge retrieval
+
+```
+upload / URL ──▶ documents (pending) ──worker──▶ extract ──▶ chunk ──▶ embed ──▶ chunks (ready)
+                                                                        │
+ knowledge_search / search API ──▶ embed query ──▶ cosine scan ┐        │
+                                       full-text rank (hybrid) ┴─ RRF ──┘
+```
+
+- **Ingestion** runs in the worker, claimed from `documents` with the same
+  `SKIP LOCKED` pattern as executions. Uploaded bytes are kept in
+  `document_blobs`, so documents can be reprocessed when chunking or the
+  embedding model changes. Extraction runs in a thread (PDF parsing is CPU-bound)
+  and writes normalized text; chunk offsets index into it, and PDF chunks record
+  their page.
+- **Chunking** strategies: `recursive` (paragraphs, then lines, sentences and
+  words), `markdown` (headings first, recording the heading path; DOCX headings
+  are converted to Markdown during extraction) and `fixed`.
+- **Embeddings** come from the provider abstraction (`embed`). The first embedding
+  fixes the collection's dimension count; a model that returns another size fails
+  the document instead of mixing vector spaces.
+- **Search** is an exact cosine scan over the chunks of the requested collections.
+  The `chunks.embedding` column has no fixed dimension so collections can use
+  different models, which rules out a single ANN index. For the collection sizes
+  a self-hosted instance holds (up to roughly a hundred thousand chunks per query)
+  an exact scan is fast enough and has perfect recall. Per-dimension HNSW indexes
+  are the planned step when that stops being true.
+- **Hybrid mode** adds a full-text ranking over the same chunks and fuses both
+  lists with Reciprocal Rank Fusion (k = 60). It helps most with exact terms such
+  as names, codes and numbers.
+- **Citations.** Search results carry a ref derived from the chunk id. After the
+  final answer the engine extracts `[c:...]` refs and resolves them against
+  `knowledge_search` results present in the conversation. Unknown refs are kept
+  as `unverified` instead of being shown as sources.
+- **Evaluation.** `POST /collections/{id}/evaluate` measures recall@k and MRR for
+  labeled queries. `apps/api/tests/fixtures/knowledge` holds a small corpus with
+  14 cases; with the deterministic test embedder hybrid search reaches recall@3
+  1.0 and MRR 0.89, vector search 0.93 and 0.82, and the test fails below those
+  baselines. With `nomic-embed-text` on Ollama both modes reach 1.0 on this set.
+
 ## Data model
 
 | Table | Purpose |
@@ -161,6 +202,8 @@ will not run in-process; see the roadmap.
 | `execution_events` | Ordered trace per execution |
 | `approvals` | Human decisions on tool calls, unique per execution and tool call |
 | `memories` | Long-term memory with a generated `tsvector` and GIN index |
+| `collections`, `documents`, `document_blobs` | Knowledge collections, document metadata and text, uploaded bytes |
+| `chunks` | Chunk text, offsets, location, embedding (`vector`) and a generated `tsvector` |
 
 Every user-owned table has an `owner_id`, and every query in the services
 filters by it. Administrators manage providers and users but cannot read other
@@ -177,8 +220,11 @@ users' agents, runs or memories.
   snapshot keeps runs reproducible. Columns are used for anything queried.
 - **Snapshots over foreign keys for runs.** An execution keeps working and stays
   explainable after its agent is edited.
-- **Full-text search for memory first.** It needs no embedding model and works
-  offline. Vector search arrives with the RAG work and pgvector.
+- **Full-text search for memory.** It needs no embedding model and works offline.
+  Knowledge collections use pgvector; memory may adopt it later.
+- **pgvector in the same database.** Embeddings live next to the documents and
+  permissions they belong to, so ownership checks and deletes stay in one
+  transaction and there is no second store to back up.
 - **No vendor SDKs.** See Providers.
 - **One container for UI and API.** The web UI is a static bundle served by the API;
   one container serves both.

@@ -66,6 +66,13 @@ timeout_seconds = 15
 max_response_bytes = 1000000
 allow_private_networks = false   # never enable on a shared or internet-facing host
 
+[knowledge]
+max_upload_bytes = 20000000      # per document
+max_document_chars = 5000000     # extracted text above this fails the document
+max_chunks_per_document = 5000
+embed_batch_size = 32            # texts per embeddings request
+ingestion_concurrency = 2        # documents one worker ingests at a time
+
 [providers]
 default = "ollama"          # optional; must name an entry below
 

@@ -4,13 +4,14 @@
 
 - Python 3.12 or newer and [uv](https://docs.astral.sh/uv/)
 - Node.js 22 or newer and pnpm 10 (`corepack enable`)
-- Docker, for the development database (or any PostgreSQL 15+)
+- Docker, for the development database (or any PostgreSQL 15+ with the
+  [pgvector](https://github.com/pgvector/pgvector) extension available)
 
 ## First run
 
 ```sh
 make install          # uv sync + pnpm install
-make dev-db           # PostgreSQL 17 on 127.0.0.1:5440
+make dev-db           # PostgreSQL 17 with pgvector on 127.0.0.1:5440
 cat > clawstack.toml <<'TOML'
 [database]
 url = "postgresql+psycopg://clawstack:clawstack-dev@127.0.0.1:5440/clawstack"

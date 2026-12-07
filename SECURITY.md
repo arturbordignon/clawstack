@@ -32,6 +32,12 @@ injection) and limits what a manipulated model can do.
   addresses, connects to the address it checked (no DNS rebinding), re-checks
   every redirect, and returns only text with a size cap. There is no shell or
   code execution tool.
+- **Document ingestion.** Uploads are size-capped and parsed as hostile input:
+  DOCX archives are checked for decompression bombs and XML with document type
+  declarations is refused; PDFs are parsed by pypdf without executing scripts.
+  URL ingestion uses the same SSRF protections as `http_fetch` (public addresses
+  only, checked redirects). Retrieved passages are untrusted text and are
+  labeled as such to the model.
 - **Tenant isolation.** Every query on user-owned data filters by owner. Other
   users' resources return 404.
 - **Untrusted content.** The system prompt states that tool output is data, not
