@@ -1,0 +1,185 @@
+# REST API
+
+Base path: `/api/v1`. The OpenAPI schema is generated from the server code and
+committed as [`openapi.json`](openapi.json); a running server also serves it at
+`/api/openapi.json` with interactive docs at `/api/docs`.
+
+## Versioning
+
+The version is in the path. Within `v1`, changes are additive: new endpoints,
+new optional request fields, new response fields. Clients must ignore response
+fields they do not know (the Python SDK does). Removing or renaming a field, or
+changing its meaning, requires `v2` and is recorded in `CHANGELOG.md`. Until
+1.0.0, breaking changes may still happen in minor releases and are called out
+in the changelog.
+
+## Authentication
+
+| Client | Credential |
+| --- | --- |
+| Scripts, SDK, other services | `Authorization: Bearer cs_...` with a personal API token |
+| Web UI | `clawstack_session` cookie (HttpOnly, SameSite=Strict) from `/auth/login` |
+
+Cookie-authenticated requests that change state must also send the header
+`X-Clawstack-Client` (any value). Browsers only attach custom headers to
+cross-origin requests after a CORS preflight, which blocks cross-site request
+forgery. Bearer-token requests do not need it.
+
+Roles: `admin` manages providers and users; `member` uses providers and owns
+agents. Resources are visible only to their owner; another user's resource
+returns 404, not 403, so existence is not revealed.
+
+## Errors
+
+Every error uses one envelope:
+
+```json
+{"error": {"code": "invalid_request", "message": "Unknown tool 'shell'", "details": {}}}
+```
+
+| Status | `code` | Meaning |
+| --- | --- | --- |
+| 401 | `unauthenticated` | Missing, invalid, expired or revoked credentials |
+| 403 | `permission_denied` | Authenticated but not allowed (role, missing CSRF header) |
+| 404 | `not_found` | Does not exist or is not yours |
+| 409 | `conflict` | State conflict: duplicate name, run already active, approval already decided |
+| 422 | `validation_error` | Request body or query failed validation; `details` lists fields |
+| 422 | `invalid_request` | Valid shape, invalid meaning (unknown tool, limit above ceiling) |
+| 429 | `limit_exceeded` | Too many login attempts or too many active runs |
+| 503 | `service_unavailable` | A dependency is unavailable (for example an undecryptable key) |
+
+## Endpoints
+
+### Auth and users
+
+| Method and path | Description |
+| --- | --- |
+| `GET /auth/setup` | `{needs_setup, registration_open}`; no auth |
+| `POST /auth/setup` | Create the first administrator; only while no user exists |
+| `POST /auth/register` | Create a member account when `auth.allow_registration` is on |
+| `POST /auth/login` | Start a session (sets the cookie, returns the user) |
+| `POST /auth/logout` | End the current session |
+| `GET /auth/me` | The current user |
+| `POST /auth/password` | Change password; signs out other sessions |
+| `GET, POST /auth/tokens` | List or create API tokens; the token value is returned only once |
+| `DELETE /auth/tokens/{id}` | Revoke a token |
+| `GET, POST /users`, `PATCH /users/{id}` | Admin: list, create, change role or deactivate |
+
+### Providers
+
+| Method and path | Description |
+| --- | --- |
+| `GET /providers` | All providers (any user); API keys are never returned, only `has_api_key` |
+| `POST /providers` | Admin: add (`kind`: `ollama`, `openai_compatible`, `anthropic`, `scripted`) |
+| `PATCH /providers/{id}` | Admin: change URL, key (empty string removes it), enabled, pricing |
+| `DELETE /providers/{id}` | Admin: remove (not for providers from the config file) |
+| `POST /providers/{id}/check` | Admin: contact the provider and record the result |
+| `GET /providers/{id}/models` | Models the provider reports |
+
+Pricing is optional, per model, in USD per million tokens:
+`{"pricing": {"gpt-4.1": {"input_per_million": "2", "output_per_million": "8"}}}`.
+Cost estimates are computed only for runs whose model has a price.
+
+### Agents and tools
+
+| Method and path | Description |
+| --- | --- |
+| `GET /agents?include_archived=false` | Your agents |
+| `POST /agents` | Create; see the body below |
+| `GET, PATCH, DELETE /agents/{id}` | Read, update (partial), delete with history |
+| `POST /agents/{id}/duplicate` | Copy an agent |
+| `GET /agent-templates`, `POST /agents/from-template` | Built-in templates |
+| `GET /tools` | Tool catalog with input, output and config schemas |
+
+```json
+{
+  "name": "Researcher",
+  "provider_id": "…",
+  "model": "qwen2.5:1.5b",
+  "instructions": "Answer from the allowed sites and cite URLs.",
+  "goals": ["Be accurate"],
+  "model_params": {"temperature": 0.2, "max_output_tokens": 1024},
+  "tools": [
+    {"name": "http_fetch", "config": {"allowed_domains": ["*.python.org"]}},
+    {"name": "file_write", "require_approval": true}
+  ],
+  "memory": {"auto_recall": true, "recall_limit": 5},
+  "limits": {"max_iterations": 8, "timeout_seconds": 120, "max_tool_calls": 20,
+             "max_total_tokens": 50000},
+  "response_schema": null
+}
+```
+
+Archive with `PATCH {"status": "archived"}` to keep history; `DELETE` removes the
+agent with its conversations, runs and agent-specific memories.
+
+### Runs
+
+| Method and path | Description |
+| --- | --- |
+| `POST /agents/{id}/runs` | Queue a run: `{"input": "...", "conversation_id": null}`. Returns 202 with the execution |
+| `GET /conversations?agent_id=`, `POST /conversations` | List or create conversations |
+| `GET, DELETE /conversations/{id}` | Read or delete a conversation |
+| `GET /conversations/{id}/messages` | Message history, including tool calls and results |
+| `POST /conversations/{id}/messages` | Add a user message and queue a run (202) |
+| `GET /executions?agent_id=&status=&limit=&offset=` | Your runs, newest first |
+| `GET /executions/{id}` | One run, including the agent snapshot it used |
+| `GET /executions/{id}/events?after_seq=0` | The trace |
+| `GET /executions/{id}/stream` | Live trace and text over SSE (below) |
+| `POST /executions/{id}/cancel` | Cancel a queued, running or paused run |
+| `GET /approvals?status=pending&execution_id=` | Your approval requests |
+| `POST /approvals/{id}` | Decide: `{"approve": true, "note": "optional"}` |
+| `GET /usage?days=30` | Runs, tokens and cost estimates by day, agent and model |
+
+A conversation runs one execution at a time; starting another returns 409.
+
+Execution statuses: `queued`, `running`, `awaiting_approval`, `succeeded`,
+`failed`, `cancelled`, `timed_out`. Failure codes in `error_code` include
+`max_iterations`, `max_tool_calls`, `budget_exceeded`, `timeout`,
+`provider_error`, `provider_unavailable`, `invalid_structured_output`,
+`worker_lost`, `interrupted` and `internal_error`.
+
+### Memories
+
+| Method and path | Description |
+| --- | --- |
+| `GET /memories?q=&agent_id=&kind=&limit=` | Search (full text) or list your memories |
+| `POST /memories` | `{"content", "kind": "fact|preference|episode|note", "agent_id", "expires_at"}` |
+| `PATCH, DELETE /memories/{id}` | Edit or delete |
+
+With `agent_id`, results include memories shared with all your agents plus that
+agent's own.
+
+## Streaming
+
+`GET /executions/{id}/stream` returns `text/event-stream`:
+
+```
+id: 3
+event: model_call
+data: {"seq": 3, "type": "model_call", "payload": {...}, "created_at": "..."}
+
+event: delta
+data: {"iteration": 2, "text": "The answer is"}
+
+event: end
+data: {}
+```
+
+- Trace events carry their `seq` as the SSE `id`. Reconnect with
+  `Last-Event-ID` (or `?after_seq=`) to resume without gaps.
+- `delta` events are streamed model text. They are not stored or replayed; the
+  final text is in the `model_call` event and the conversation messages.
+- The stream ends with `end` when the run finishes or pauses for approval.
+
+Trace event types: `execution_queued`, `execution_started`, `memory_recall`,
+`model_call`, `model_retry`, `tool_call`, `tool_result`, `tool_denied`,
+`approval_requested`, `approval_decided`, `execution_paused`,
+`execution_finished`. Tool arguments and results in events are previews (up to
+2,000 characters) with sensitive keys redacted; the full tool output is in the
+conversation messages.
+
+## Health
+
+`GET /healthz` reports the process is up. `GET /readyz` also checks the
+database and returns 503 when it is unreachable. Neither requires auth.
