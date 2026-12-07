@@ -1,0 +1,16 @@
+# Server configuration for the browser end-to-end tests. The database URL comes
+# from CLAWSTACK_DATABASE__URL, set in playwright.config.ts.
+[server]
+port = 8765
+
+[storage]
+path = "../../.e2e-data"
+
+[secrets]
+directories = []
+
+[worker]
+poll_interval_seconds = 0.2
+
+[auth]
+login_attempts_per_minute = 1000

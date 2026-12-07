@@ -21,6 +21,7 @@ test-results/
 /data/
 clawstack.toml
 !deployments/**/clawstack.toml
+!apps/web/e2e/clawstack.toml
 secrets/
 *.pem
 *.key
