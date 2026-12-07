@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from clawstack.config.settings import Settings
+from clawstack.providers.factory import ProviderFactory
 
 
 class ToolRisk(enum.StrEnum):
@@ -44,6 +45,7 @@ class ToolContext:
     workspace: Path
     settings: Settings
     sessions: async_sessionmaker[AsyncSession]
+    providers: ProviderFactory
 
 
 class Tool[InputT: BaseModel, OutputT: BaseModel, ConfigT: BaseModel](ABC):

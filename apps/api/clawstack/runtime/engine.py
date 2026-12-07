@@ -22,6 +22,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from clawstack.chat import service as chat
+from clawstack.database.fulltext import keyword_query
 from clawstack.executions import service as executions
 from clawstack.executions.events import QUEUE_CHANNEL, notify
 from clawstack.executions.models import Approval, ApprovalStatus, Execution, ExecutionStatus
@@ -40,6 +41,7 @@ from clawstack.providers.base import (
     Usage,
 )
 from clawstack.providers.models import Provider
+from clawstack.runtime.citations import check_citations
 from clawstack.runtime.context import pending_tool_calls, system_prompt, to_chat_message
 from clawstack.runtime.trace import Trace
 from clawstack.state import AppState
@@ -108,6 +110,7 @@ class ModelResponse:
 class LoopResult:
     paused: bool
     output: str | None = None
+    citations: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -218,6 +221,9 @@ class ExecutionEngine:
                 await self._pause(db, execution)
             else:
                 execution.output = result.output if result else None
+                if result is not None and result.citations is not None:
+                    execution.citations = result.citations
+                    await executions.append_event(db, execution.id, "citations", result.citations)
                 await executions.finish(db, execution, ExecutionStatus.SUCCEEDED)
             await db.commit()
 
@@ -328,7 +334,11 @@ class ExecutionEngine:
                                 "The model returned neither text nor a tool call",
                             )
                         _check_structured_output(snapshot, response.text)
-                        return LoopResult(paused=False, output=response.text)
+                        return LoopResult(
+                            paused=False,
+                            output=response.text,
+                            citations=check_citations(response.text, messages),
+                        )
         finally:
             await adapter.aclose()
 
@@ -351,7 +361,7 @@ class ExecutionEngine:
             db,
             scope.owner_id,
             agent_id=scope.agent_id,
-            query=_keywords(scope.input),
+            query=keyword_query(scope.input),
             limit=int(settings.get("recall_limit", 5)),
         )
         await trace.event(
@@ -491,6 +501,7 @@ class ExecutionEngine:
             / str(scope.agent_id or "unassigned"),
             settings=self._state.settings,
             sessions=self._state.sessions,
+            providers=self._state.providers,
         )
         began = time.monotonic()
         try:
@@ -539,12 +550,6 @@ class ExecutionEngine:
             update(Execution).where(Execution.id == execution_id).values(**stats.columns())
         )
         await db.commit()
-
-
-def _keywords(text: str) -> str:
-    """Turn a request into an OR query so recall does not require every word."""
-    words = [w for w in "".join(c if c.isalnum() else " " for c in text).split() if len(w) > 2]
-    return " or ".join(words[:20])
 
 
 def _check_structured_output(snapshot: dict[str, Any], text: str) -> None:

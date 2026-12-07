@@ -12,6 +12,7 @@
 import asyncio
 import ipaddress
 import socket
+from dataclasses import dataclass
 from html.parser import HTMLParser
 from typing import Annotated
 from urllib.parse import urljoin, urlsplit
@@ -19,6 +20,7 @@ from urllib.parse import urljoin, urlsplit
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from clawstack.config.settings import HttpToolSettings
 from clawstack.tools.base import Tool, ToolContext, ToolError, ToolRisk
 
 MAX_REDIRECTS = 3
@@ -112,6 +114,96 @@ def html_to_text(html: str) -> str:
     return "\n".join(parser.parts)
 
 
+@dataclass(frozen=True)
+class Fetched:
+    url: str
+    """Final URL after redirects."""
+    status: int
+    content_type: str
+    body: bytes
+    truncated: bool
+
+
+async def fetch_url(
+    url: str,
+    *,
+    allowed_domains: list[str] | None,
+    settings: HttpToolSettings,
+    max_bytes: int,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> Fetched:
+    """GET ``url`` with the SSRF protections described in the module docstring.
+
+    ``allowed_domains=None`` allows any domain (still public addresses only). Used
+    for user-initiated ingestion; agents always pass their allowlist.
+    """
+    async with httpx.AsyncClient(
+        transport=transport,
+        timeout=settings.timeout_seconds,
+        follow_redirects=False,
+        headers={"User-Agent": "clawstack-fetch"},
+    ) as client:
+        for _ in range(MAX_REDIRECTS + 1):
+            request = await _checked_request(
+                client, url, allowed_domains, settings.allow_private_networks
+            )
+            response = await client.send(request, stream=True)
+            try:
+                if response.is_redirect and "location" in response.headers:
+                    url = urljoin(url, response.headers["location"])
+                    continue
+                body, truncated = await _read_limited(response, max_bytes)
+                content_type = response.headers.get("content-type", "")
+                return Fetched(
+                    url=url,
+                    status=response.status_code,
+                    content_type=content_type.split(";")[0].strip().lower(),
+                    body=body,
+                    truncated=truncated,
+                )
+            finally:
+                await response.aclose()
+    raise ToolError(f"Too many redirects (more than {MAX_REDIRECTS})")
+
+
+async def _checked_request(
+    client: httpx.AsyncClient, url: str, allowed_domains: list[str] | None, allow_private: bool
+) -> httpx.Request:
+    parts = urlsplit(url)
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        raise ToolError("Only absolute http:// and https:// URLs are allowed")
+    if parts.username or parts.password:
+        raise ToolError("URLs with credentials are not allowed")
+    host = parts.hostname
+    if allowed_domains is not None and not domain_allowed(host, allowed_domains):
+        raise ToolError(f"Domain {host} is not in this agent's allowed_domains")
+    port = parts.port or (443 if parts.scheme == "https" else 80)
+    addresses = await resolve_host(host, port)
+    if not allow_private:
+        blocked = [str(a) for a in addresses if not is_public_address(a)]
+        if blocked or not addresses:
+            raise ToolError(f"{host} resolves to a non-public address; request blocked")
+    target = httpx.URL(url).copy_with(host=str(addresses[0]))
+    return client.build_request(
+        "GET",
+        target,
+        headers={"Host": parts.netloc},
+        extensions={"sni_hostname": host},
+    )
+
+
+async def _read_limited(response: httpx.Response, max_bytes: int) -> tuple[bytes, bool]:
+    chunks: list[bytes] = []
+    received = 0
+    async for chunk in response.aiter_bytes():
+        received += len(chunk)
+        if received > max_bytes:
+            chunks.append(chunk[: max_bytes - (received - len(chunk))])
+            return b"".join(chunks), True
+        chunks.append(chunk)
+    return b"".join(chunks), False
+
+
 class HttpFetch(Tool[FetchInput, FetchOutput, HttpConfig]):
     name = "http_fetch"
     description = (
@@ -132,81 +224,28 @@ class HttpFetch(Tool[FetchInput, FetchOutput, HttpConfig]):
         self, arguments: FetchInput, config: HttpConfig, context: ToolContext
     ) -> FetchOutput:
         settings = context.settings.tools.http
-        url = arguments.url
-        async with httpx.AsyncClient(
+        fetched = await fetch_url(
+            arguments.url,
+            allowed_domains=config.allowed_domains,
+            settings=settings,
+            max_bytes=settings.max_response_bytes,
             transport=self._transport,
-            timeout=settings.timeout_seconds,
-            follow_redirects=False,
-            headers={"User-Agent": "clawstack-http-fetch"},
-        ) as client:
-            for _ in range(MAX_REDIRECTS + 1):
-                request = await self._checked_request(
-                    client, url, config, settings.allow_private_networks
-                )
-                response = await client.send(request, stream=True)
-                try:
-                    if response.is_redirect and "location" in response.headers:
-                        url = urljoin(url, response.headers["location"])
-                        continue
-                    return await self._read(
-                        response, url, arguments.max_chars, settings.max_response_bytes
-                    )
-                finally:
-                    await response.aclose()
-        raise ToolError(f"Too many redirects (more than {MAX_REDIRECTS})")
-
-    async def _checked_request(
-        self, client: httpx.AsyncClient, url: str, config: HttpConfig, allow_private: bool
-    ) -> httpx.Request:
-        parts = urlsplit(url)
-        if parts.scheme not in ("http", "https") or not parts.hostname:
-            raise ToolError("Only absolute http:// and https:// URLs are allowed")
-        if parts.username or parts.password:
-            raise ToolError("URLs with credentials are not allowed")
-        host = parts.hostname
-        if not domain_allowed(host, config.allowed_domains):
-            raise ToolError(f"Domain {host} is not in this agent's allowed_domains")
-        port = parts.port or (443 if parts.scheme == "https" else 80)
-        addresses = await resolve_host(host, port)
-        if not allow_private:
-            blocked = [str(a) for a in addresses if not is_public_address(a)]
-            if blocked or not addresses:
-                raise ToolError(f"{host} resolves to a non-public address; request blocked")
-        target = httpx.URL(url).copy_with(host=str(addresses[0]))
-        return client.build_request(
-            "GET",
-            target,
-            headers={"Host": parts.netloc},
-            extensions={"sni_hostname": host},
         )
-
-    @staticmethod
-    async def _read(
-        response: httpx.Response, url: str, max_chars: int, max_bytes: int
-    ) -> FetchOutput:
-        content_type = response.headers.get("content-type", "").split(";")[0].strip().lower()
-        if content_type and not content_type.startswith(_TEXT_TYPES):
-            raise ToolError(f"Unsupported content type {content_type}; only text is returned")
-        chunks: list[bytes] = []
-        received = 0
-        truncated = False
-        async for chunk in response.aiter_bytes():
-            received += len(chunk)
-            if received > max_bytes:
-                chunks.append(chunk[: max_bytes - (received - len(chunk))])
-                truncated = True
-                break
-            chunks.append(chunk)
-        text = b"".join(chunks).decode(response.encoding or "utf-8", errors="replace")
-        if content_type in ("text/html", "application/xhtml+xml"):
+        if fetched.content_type and not fetched.content_type.startswith(_TEXT_TYPES):
+            raise ToolError(
+                f"Unsupported content type {fetched.content_type}; only text is returned"
+            )
+        text = fetched.body.decode("utf-8", errors="replace")
+        if fetched.content_type in ("text/html", "application/xhtml+xml"):
             text = html_to_text(text)
-        if len(text) > max_chars:
-            text = text[:max_chars]
+        truncated = fetched.truncated
+        if len(text) > arguments.max_chars:
+            text = text[: arguments.max_chars]
             truncated = True
         return FetchOutput(
-            url=url,
-            status=response.status_code,
-            content_type=content_type or "unknown",
+            url=fetched.url,
+            status=fetched.status,
+            content_type=fetched.content_type or "unknown",
             content=text,
             truncated=truncated,
         )
