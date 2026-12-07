@@ -19,7 +19,7 @@ export function useLiveExecution(
   executionId: string | undefined,
   status: ExecutionStatus | undefined,
   events: TraceEvent[] | undefined,
-): { streamingText: string; live: boolean } {
+): { streamingText: string; streamingIteration: number; live: boolean } {
   const queryClient = useQueryClient();
   const [streamed, setStreamed] = useState<Streamed | null>(null);
   const [endedFor, setEndedFor] = useState<string | null>(null);
@@ -72,6 +72,7 @@ export function useLiveExecution(
 
   return {
     streamingText: streamed && streamed.executionId === executionId ? streamed.text : "",
+    streamingIteration: streamed && streamed.executionId === executionId ? streamed.iteration : 0,
     live: active && endedFor !== executionId,
   };
 }

@@ -9,6 +9,7 @@ import { EmptyState, ErrorNote, Loading } from "@/components/ui/page";
 import { ACTIVE_STATUSES, StatusBadge } from "@/components/ui/status";
 import { useAgents } from "@/features/agents/api";
 import { ApprovalCard } from "@/features/approvals/ApprovalCard";
+import { asCitations, Sources } from "@/features/knowledge/Sources";
 import { useCancelExecution, useExecution, useTrace } from "@/features/executions/api";
 import { useLiveExecution } from "@/features/executions/useLiveExecution";
 import { get } from "@/lib/api/client";
@@ -47,7 +48,13 @@ export function ChatPage() {
   const trace = useTrace(lastExecutionId);
   const status = execution.data?.status;
   const active = status !== undefined && ACTIVE_STATUSES.includes(status);
-  const { streamingText } = useLiveExecution(lastExecutionId, status, trace.data);
+  const citations = asCitations(execution.data?.citations);
+  const live = useLiveExecution(lastExecutionId, status, trace.data);
+  // Model calls whose message the transcript already shows; their streamed text is done.
+  const shownCalls =
+    messages.data?.filter((m) => m.role === "assistant" && m.execution_id === lastExecutionId)
+      .length ?? 0;
+  const streamingText = live.streamingIteration > shownCalls ? live.streamingText : "";
   const cancel = useCancelExecution();
   const approvals = useQuery({
     queryKey: ["approvals", "execution", lastExecutionId],
@@ -175,6 +182,9 @@ export function ChatPage() {
             </p>
           ) : null}
           <Transcript messages={messages.data ?? []} />
+          {!active && citations ? (
+            <Sources citations={citations} className="mt-3 max-w-[85%]" />
+          ) : null}
           {streamingText ? (
             <div className="mt-6 max-w-[85%] text-sm leading-relaxed whitespace-pre-wrap">
               {streamingText}
