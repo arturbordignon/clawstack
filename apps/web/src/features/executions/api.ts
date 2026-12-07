@@ -13,11 +13,13 @@ import type {
 export function useExecutions(filters: {
   agentId?: string;
   status?: ExecutionStatus | "";
+  scheduleId?: string;
   limit?: number;
 }) {
   const params = new URLSearchParams({ limit: String(filters.limit ?? 50) });
   if (filters.agentId) params.set("agent_id", filters.agentId);
   if (filters.status) params.set("status", filters.status);
+  if (filters.scheduleId) params.set("schedule_id", filters.scheduleId);
   return useQuery({
     queryKey: ["executions", "list", filters],
     queryFn: () => get<Execution[]>(`/executions?${params.toString()}`),

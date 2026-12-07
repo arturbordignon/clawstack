@@ -35,3 +35,7 @@ export type ChunkingStrategy = Schemas["ChunkingStrategy"];
 export type RetrievalMode = Schemas["RetrievalMode"];
 export type SearchHit = Schemas["SearchHit"];
 export type EvalReport = Schemas["EvalReport"];
+export type Schedule = Schemas["ScheduleOut"];
+export type ScheduleCreate = Schemas["ScheduleCreate"];
+export type ScheduleCreated = Schemas["ScheduleCreated"];
+export type ScheduleKind = Schemas["ScheduleKind"];

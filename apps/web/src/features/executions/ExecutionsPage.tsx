@@ -23,8 +23,9 @@ export function ExecutionsPage() {
   const [params, setParams] = useSearchParams();
   const agentId = params.get("agent") ?? "";
   const status = (params.get("status") ?? "") as ExecutionStatus | "";
+  const scheduleId = params.get("schedule") ?? undefined;
   const agents = useAgents(true);
-  const executions = useExecutions({ agentId, status, limit: 100 });
+  const executions = useExecutions({ agentId, status, scheduleId, limit: 100 });
   const names = new Map(agents.data?.map((a) => [a.id, a.name]));
 
   const setFilter = (key: string, value: string) => {
@@ -70,6 +71,18 @@ export function ExecutionsPage() {
           </>
         }
       />
+      {scheduleId ? (
+        <p className="mb-4 text-sm text-muted">
+          Showing runs of one schedule.{" "}
+          <button
+            type="button"
+            className="text-signal hover:underline"
+            onClick={() => setFilter("schedule", "")}
+          >
+            Show all runs
+          </button>
+        </p>
+      ) : null}
       <ErrorNote error={executions.error} />
       {executions.isPending ? (
         <Loading />
@@ -116,6 +129,11 @@ export function ExecutionTable({
                 >
                   {e.input}
                 </Link>
+                {triggerLabel(e.trigger) ? (
+                  <span className="block truncate text-xs text-muted">
+                    {triggerLabel(e.trigger)}
+                  </span>
+                ) : null}
               </td>
               {agentNames ? (
                 <td className="px-4 py-2.5 text-muted">
@@ -148,4 +166,18 @@ export function ExecutionTable({
       </p>
     </Panel>
   );
+}
+
+export function triggerLabel(trigger: Record<string, unknown>): string | null {
+  const name = typeof trigger.schedule_name === "string" ? trigger.schedule_name : "a schedule";
+  switch (trigger.type) {
+    case "schedule":
+      return `Started by schedule ${name}`;
+    case "webhook":
+      return `Started by a webhook call to ${name}`;
+    case "manual":
+      return `Started manually from ${name}`;
+    default:
+      return null;
+  }
 }
