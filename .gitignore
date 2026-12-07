@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# Node
+node_modules/
+apps/web/dist/
+playwright-report/
+test-results/
+
+# Local runtime state
+/data/
+clawstack.toml
+!deployments/**/clawstack.toml
+secrets/
+*.pem
+*.key
+.env
+.env.*
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
