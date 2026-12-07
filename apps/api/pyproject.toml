@@ -1,0 +1,37 @@
+[project]
+name = "clawstack"
+version = "0.1.0"
+description = "CLAWSTACK server: agent runtime, REST API and background worker."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.20.1",
+    "argon2-cffi>=25.1.0",
+    "cryptography>=51.0.1",
+    "fastapi>=0.165.2",
+    "httpx>=0.29.0",
+    "psycopg[binary]>=3.3.9",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+    "sqlalchemy[asyncio]>=2.1.10",
+    "uvicorn>=0.56.0",
+]
+
+[project.optional-dependencies]
+keyring = ["keyring>=25.7.0"]
+
+[project.scripts]
+clawstack = "clawstack.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["clawstack"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = ["db: needs a PostgreSQL database (CLAWSTACK_TEST_DATABASE_URL)"]

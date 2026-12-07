@@ -29,6 +29,9 @@ target-version = "py312"
 select = ["E", "F", "W", "I", "B", "UP", "N", "S", "ASYNC", "RUF", "SIM", "PTH", "TID", "BLE"]
 ignore = ["S101"]
 
+[tool.ruff.lint.isort]
+known-first-party = ["clawstack", "clawstack_sdk"]
+
 [tool.ruff.lint.per-file-ignores]
 "**/tests/**" = ["S105", "S106", "S108", "S311"]
 
