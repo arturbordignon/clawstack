@@ -177,6 +177,8 @@ export function triggerLabel(trigger: Record<string, unknown>): string | null {
       return `Started by a webhook call to ${name}`;
     case "manual":
       return `Started manually from ${name}`;
+    case "mcp":
+      return "Started from a connected AI app";
     default:
       return null;
   }

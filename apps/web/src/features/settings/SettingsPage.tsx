@@ -9,6 +9,8 @@ import { Field, Input, Select } from "@/components/ui/field";
 import { EmptyState, ErrorNote, Loading, PageHeader, Panel } from "@/components/ui/page";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ProvidersSection } from "@/features/providers/ProvidersSection";
+
+import { ConnectAppsSection } from "./ConnectAppsSection";
 import { del, get, patch, post } from "@/lib/api/client";
 import { formatRelative } from "@/lib/format";
 import type { ApiToken, ApiTokenCreated, User } from "@/lib/api/types";
@@ -22,12 +24,16 @@ export function SettingsPage() {
       <Tabs defaultValue="providers">
         <TabsList>
           <TabsTrigger value="providers">Model providers</TabsTrigger>
+          <TabsTrigger value="apps">AI apps</TabsTrigger>
           <TabsTrigger value="tokens">API tokens</TabsTrigger>
           <TabsTrigger value="account">Account</TabsTrigger>
           {admin ? <TabsTrigger value="users">Users</TabsTrigger> : null}
         </TabsList>
         <TabsContent value="providers" className="pt-6">
           <ProvidersSection admin={admin} />
+        </TabsContent>
+        <TabsContent value="apps" className="pt-6">
+          <ConnectAppsSection />
         </TabsContent>
         <TabsContent value="tokens" className="pt-6">
           <TokensSection />
