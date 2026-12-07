@@ -8,6 +8,10 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from clawstack.auth.rate_limit import SlidingWindowLimiter
 from clawstack.config.secrets import SecretStore
 from clawstack.config.settings import Settings
+
+# Every process (API, standalone worker, CLI) needs all mappers registered so
+# foreign keys between modules resolve.
+from clawstack.database import registry as _registry  # noqa: F401
 from clawstack.database.session import (
     create_engine,
     create_session_factory,

@@ -18,7 +18,11 @@ def load_or_create_encryption_key(secrets: SecretStore) -> bytes:
     if existing:
         return existing.encode()
     key = Fernet.generate_key()
-    path = secrets.write_local(ENCRYPTION_KEY_SECRET, key.decode())
+    try:
+        path = secrets.write_local(ENCRYPTION_KEY_SECRET, key.decode())
+    except FileExistsError:
+        # Another process (API or worker) created it first; use theirs.
+        return secrets.require(ENCRYPTION_KEY_SECRET).encode()
     logger.warning(
         "Generated a new credential encryption key at %s. Back it up: stored provider "
         "API keys cannot be decrypted without it.",

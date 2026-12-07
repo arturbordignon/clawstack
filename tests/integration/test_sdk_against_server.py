@@ -73,6 +73,8 @@ path = "{root / "data"}"
 directories = []
 
 [worker]
+# A separate `clawstack worker` process runs executions, as in the Compose setup.
+embedded = false
 poll_interval_seconds = 0.2
 
 [providers.offline]
@@ -98,6 +100,11 @@ kind = "scripted"
         stdout=log,
         stderr=subprocess.STDOUT,
     )
+    worker = subprocess.Popen(  # noqa: S603 (fixed arguments)
+        [sys.executable, "-m", "clawstack.cli", "--config", str(config), "worker"],
+        stdout=log,
+        stderr=subprocess.STDOUT,
+    )
     base = f"http://127.0.0.1:{port}"
     try:
         deadline = time.monotonic() + 20
@@ -107,15 +114,16 @@ kind = "scripted"
                     break
             except httpx.TransportError:
                 pass
-            if process.poll() is not None:
+            if process.poll() is not None or worker.poll() is not None:
                 raise RuntimeError(log_path.read_text(encoding="utf-8"))
             time.sleep(0.2)
         else:
             raise RuntimeError("server did not become ready:\n" + log_path.read_text("utf-8"))
         yield base
     finally:
-        process.terminate()
-        process.wait(timeout=15)
+        for child in (worker, process):
+            child.terminate()
+            child.wait(timeout=15)
         log.close()
 
 
@@ -153,13 +161,13 @@ def test_run_with_streaming(client: Client) -> None:
     text = "".join(e.data["text"] for e in events if e.type == "delta")
     assert text == 'Tool calculator returned: {"result": 391}'
 
-    done = client.executions.wait(execution.id, raise_on_failure=True)
+    done = client.executions.wait(execution.id, timeout=30, raise_on_failure=True)
     assert done.output == text
     trace = client.executions.events(execution.id)
     assert [e.seq for e in trace] == list(range(1, len(trace) + 1))
 
     follow_up = client.conversations.send(done.conversation_id, "thanks")
-    assert client.executions.wait(follow_up.id).output == "Echo: thanks"
+    assert client.executions.wait(follow_up.id, timeout=30).output == "Echo: thanks"
     assert len(client.conversations.messages(done.conversation_id)) == 6
 
 
@@ -172,14 +180,14 @@ def test_approvals_and_cancellation(client: Client) -> None:
         tools=[{"name": "file_write", "require_approval": True}],
     )
     execution = client.agents.run(agent.id, '/tool file_write {"path": "a.txt", "content": "x"}')
-    paused = client.executions.wait(execution.id)
+    paused = client.executions.wait(execution.id, timeout=30)
     assert paused.status == "awaiting_approval"
     approval = client.approvals.list(execution_id=execution.id)[0]
     client.approvals.decide(approval.id, approve=True)
-    assert client.executions.wait(execution.id).status == "succeeded"
+    assert client.executions.wait(execution.id, timeout=30).status == "succeeded"
 
     second = client.agents.run(agent.id, '/tool file_write {"path": "b.txt", "content": "y"}')
-    client.executions.wait(second.id)
+    client.executions.wait(second.id, timeout=30)
     assert client.executions.cancel(second.id).status == "cancelled"
     with pytest.raises(ClawstackAPIError) as info:
         client.executions.cancel(second.id)

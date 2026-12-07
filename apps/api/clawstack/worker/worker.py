@@ -114,8 +114,26 @@ class Worker:
             await self._engine.run(execution_id, control)
         except Exception:
             logger.exception("Execution %s crashed outside the engine's handling", execution_id)
+            await self._mark_crashed(execution_id)
         finally:
             self._running.pop(execution_id, None)
+
+    async def _mark_crashed(self, execution_id: uuid.UUID) -> None:
+        """Fail a run whose engine crashed, so it does not wait for its lease to expire."""
+        try:
+            async with self._state.sessions() as db:
+                execution = await db.get(Execution, execution_id, with_for_update=True)
+                if execution is not None and not execution.status.is_terminal:
+                    await executions.finish(
+                        db,
+                        execution,
+                        ExecutionStatus.FAILED,
+                        error_code="internal_error",
+                        error_message="Internal error; see the worker logs",
+                    )
+                    await db.commit()
+        except Exception:
+            logger.exception("Could not mark execution %s as failed", execution_id)
 
     def _cancel_local(self, execution_id: str) -> None:
         entry = self._running.get(uuid.UUID(execution_id))
