@@ -36,6 +36,7 @@ class AppState:
     tools: ToolRegistry
     events: EventBus
     login_limiter: SlidingWindowLimiter
+    webhook_limiter: SlidingWindowLimiter
 
     async def aclose(self) -> None:
         await self.providers.aclose()
@@ -58,4 +59,5 @@ def build_state(settings: Settings, tools: ToolRegistry | None = None) -> AppSta
         tools=tools or default_registry(),
         events=EventBus(libpq_dsn(url)),
         login_limiter=SlidingWindowLimiter(settings.auth.login_attempts_per_minute),
+        webhook_limiter=SlidingWindowLimiter(60),
     )

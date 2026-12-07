@@ -23,6 +23,7 @@ from clawstack.knowledge.router import router as knowledge_router
 from clawstack.memory.router import router as memory_router
 from clawstack.providers import service as provider_service
 from clawstack.providers.router import router as providers_router
+from clawstack.scheduling.router import router as scheduling_router
 from clawstack.state import AppState, build_state
 from clawstack.tools.router import router as tools_router
 from clawstack.worker.worker import Worker
@@ -42,6 +43,7 @@ def api_router() -> APIRouter:
         memory_router,
         executions_router,
         knowledge_router,
+        scheduling_router,
     ):
         router.include_router(sub)
     return router

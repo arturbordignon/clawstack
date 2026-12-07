@@ -42,7 +42,12 @@ async def run_agent(
         else None
     )
     execution = await service.start_execution(
-        session, agent, text=body.input, conversation=conversation, settings=state.settings.agents
+        session,
+        agent,
+        text=body.input,
+        conversation=conversation,
+        settings=state.settings.agents,
+        trigger={"type": "api"},
     )
     return ExecutionOut.model_validate(execution)
 
@@ -55,9 +60,16 @@ async def list_executions(
     status: ExecutionStatus | None = None,
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
+    schedule_id: uuid.UUID | None = None,
 ) -> list[ExecutionOut]:
     found = await service.list_executions(
-        session, user.id, agent_id=agent_id, status=status, limit=limit, offset=offset
+        session,
+        user.id,
+        agent_id=agent_id,
+        status=status,
+        limit=limit,
+        offset=offset,
+        schedule_id=schedule_id,
     )
     return [ExecutionOut.model_validate(e) for e in found]
 
@@ -210,6 +222,7 @@ async def send_message(
         text=body.content,
         conversation=conversation,
         settings=state.settings.agents,
+        trigger={"type": "chat"},
     )
     return ExecutionOut.model_validate(execution)
 

@@ -72,6 +72,7 @@ async def start_execution(
     text: str,
     conversation: Conversation | None,
     settings: AgentSettings,
+    trigger: dict[str, Any] | None = None,
 ) -> Execution:
     if agent.status != AgentStatus.ACTIVE:
         raise ConflictError("Archived agents cannot run")
@@ -111,6 +112,7 @@ async def start_execution(
         agent_snapshot=snapshot,
         provider_name=provider.name,
         model=agent.model,
+        trigger=trigger or {"type": "api"},
         queued_at=utcnow(),
     )
     session.add(execution)
@@ -150,8 +152,11 @@ async def list_executions(
     status: ExecutionStatus | None,
     limit: int,
     offset: int,
+    schedule_id: uuid.UUID | None = None,
 ) -> list[Execution]:
     query = select(Execution).where(Execution.owner_id == owner_id)
+    if schedule_id is not None:
+        query = query.where(Execution.trigger["schedule_id"].astext == str(schedule_id))
     if agent_id is not None:
         query = query.where(Execution.agent_id == agent_id)
     if status is not None:

@@ -26,6 +26,7 @@ from clawstack.knowledge import ingestion
 from clawstack.knowledge.service import INGEST_CHANNEL
 from clawstack.memory import service as memory_service
 from clawstack.runtime.engine import ExecutionEngine, RunControl
+from clawstack.scheduling.service import fire_due
 from clawstack.state import AppState
 
 logger = logging.getLogger(__name__)
@@ -181,6 +182,7 @@ class Worker:
     async def _housekeeping(self) -> None:
         loop_time = asyncio.get_running_loop().time()
         await self._reap_expired()
+        await fire_due(self._state.sessions, self._state.settings)
         if loop_time - self._last_housekeeping >= _HOUSEKEEPING_INTERVAL:
             failed = await ingestion.fail_stale(self._state)
             if failed:

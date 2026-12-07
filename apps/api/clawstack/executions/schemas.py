@@ -40,6 +40,8 @@ class ExecutionOut(BaseModel):
     cost_estimate_usd: Decimal | None
     """Estimate from admin-entered prices; ``None`` when no price is configured."""
     active_ms: int
+    trigger: dict[str, Any]
+    """What started the run, for example ``{"type": "schedule", "schedule_id": "..."}``."""
     queued_at: datetime
     started_at: datetime | None
     finished_at: datetime | None

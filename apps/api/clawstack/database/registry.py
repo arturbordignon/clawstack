@@ -9,6 +9,7 @@ from clawstack.executions import models as executions_models
 from clawstack.knowledge import models as knowledge_models
 from clawstack.memory import models as memory_models
 from clawstack.providers import models as providers_models
+from clawstack.scheduling import models as scheduling_models
 
 __all__ = [
     "Base",
@@ -20,4 +21,5 @@ __all__ = [
     "knowledge_models",
     "memory_models",
     "providers_models",
+    "scheduling_models",
 ]

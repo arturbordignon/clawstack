@@ -134,6 +134,14 @@ class ToolSettings(_Section):
     workspace_max_file_bytes: int = Field(default=5_000_000, ge=1024)
 
 
+class SchedulingSettings(_Section):
+    min_interval_seconds: int = Field(default=60, ge=1)
+    max_schedules_per_user: int = Field(default=50, ge=1)
+    disable_after_failures: int = Field(default=5, ge=1)
+    """Disable a schedule after this many consecutive runs fail to start."""
+    webhook_max_payload_bytes: int = Field(default=65_536, ge=1024, le=10_000_000)
+
+
 class KnowledgeSettings(_Section):
     max_upload_bytes: int = Field(default=20_000_000, ge=1024, le=500_000_000)
     max_document_chars: int = Field(default=5_000_000, ge=1000)
@@ -162,6 +170,7 @@ class Settings(BaseSettings):
     providers: ProvidersSettings = Field(default_factory=ProvidersSettings)
     tools: ToolSettings = Field(default_factory=ToolSettings)
     knowledge: KnowledgeSettings = Field(default_factory=KnowledgeSettings)
+    scheduling: SchedulingSettings = Field(default_factory=SchedulingSettings)
 
     @classmethod
     def settings_customise_sources(

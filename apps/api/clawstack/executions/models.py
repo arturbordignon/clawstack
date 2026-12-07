@@ -73,6 +73,8 @@ class Execution(IdMixin, Base):
     )
     input: Mapped[str] = mapped_column(Text)
     output: Mapped[str | None] = mapped_column(Text)
+    trigger: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
+    """What started the run: ``{"type": "chat"}``, ``{"type": "schedule", ...}``."""
     citations: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     """Sources cited in ``output``, checked against chunks retrieved during the run."""
     error_code: Mapped[str | None] = mapped_column(String(64))
