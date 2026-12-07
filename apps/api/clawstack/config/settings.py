@@ -134,6 +134,16 @@ class ToolSettings(_Section):
     workspace_max_file_bytes: int = Field(default=5_000_000, ge=1024)
 
 
+class KnowledgeSettings(_Section):
+    max_upload_bytes: int = Field(default=20_000_000, ge=1024, le=500_000_000)
+    max_document_chars: int = Field(default=5_000_000, ge=1000)
+    """Documents whose extracted text is longer than this are rejected."""
+    max_chunks_per_document: int = Field(default=5000, ge=1)
+    embed_batch_size: int = Field(default=32, ge=1, le=512)
+    ingestion_concurrency: int = Field(default=2, ge=1, le=64)
+    """Documents one worker process ingests at the same time."""
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="CLAWSTACK_",
@@ -151,6 +161,7 @@ class Settings(BaseSettings):
     logging: LoggingSettings = Field(default_factory=LoggingSettings)
     providers: ProvidersSettings = Field(default_factory=ProvidersSettings)
     tools: ToolSettings = Field(default_factory=ToolSettings)
+    knowledge: KnowledgeSettings = Field(default_factory=KnowledgeSettings)
 
     @classmethod
     def settings_customise_sources(
