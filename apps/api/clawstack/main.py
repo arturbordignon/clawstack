@@ -20,6 +20,7 @@ from clawstack.config.settings import Settings
 from clawstack.errors import NotFoundError
 from clawstack.executions.router import router as executions_router
 from clawstack.knowledge.router import router as knowledge_router
+from clawstack.mcp.router import router as mcp_router
 from clawstack.memory.router import router as memory_router
 from clawstack.providers import service as provider_service
 from clawstack.providers.router import router as providers_router
@@ -88,6 +89,7 @@ def create_app(settings: Settings, state: AppState | None = None) -> FastAPI:
         )
     app.middleware("http")(_request_log)
     app.include_router(api_router())
+    app.include_router(mcp_router)
 
     @app.get("/healthz", include_in_schema=False)
     async def healthz() -> dict[str, str]:

@@ -12,6 +12,7 @@ import sys
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import httpx
 import psycopg
@@ -243,3 +244,36 @@ def test_schedules(client: Client, server: str) -> None:
     assert triggered.trigger["type"] == "webhook"
     client.schedules.delete(hook.id)
     assert [s.name for s in client.schedules.list()] == ["Weekly"]
+
+
+def test_official_mcp_client_can_use_clawstack(client: Client, server: str) -> None:
+    """The reference MCP SDK client connects over Streamable HTTP with a bearer token,
+    the way Claude Code, Claude Desktop and Codex do, and uses the tools."""
+    import anyio
+    import httpx2
+    from mcp import Client as McpClient
+    from mcp.client.streamable_http import streamable_http_client
+
+    provider = next(p for p in client.providers.list() if p.kind == "scripted")
+    client.agents.create(name="MCP helper", provider_id=provider.id, model="scripted-echo")
+    token = client._http.headers["Authorization"].removeprefix("Bearer ")
+
+    async def scenario() -> dict[str, Any]:
+        http = httpx2.AsyncClient(headers={"Authorization": f"Bearer {token}"}, timeout=60)
+        async with (
+            http,
+            McpClient(streamable_http_client(f"{server}/mcp", http_client=http)) as mcp,
+        ):
+            tools = await mcp.list_tools()
+            saved = await mcp.call_tool("save_memory", {"content": "Ships on Thursdays"})
+            ran = await mcp.call_tool(
+                "run_agent", {"agent": "MCP helper", "input": "ping", "wait_seconds": 30}
+            )
+            return {"tools": sorted(t.name for t in tools.tools), "saved": saved, "ran": ran}
+
+    result = anyio.run(scenario)
+    assert "run_agent" in result["tools"] and "search_knowledge" in result["tools"]
+    ran = result["ran"]
+    assert not ran.is_error
+    assert ran.structured_content["output"] == "Echo: ping"
+    assert [m.content for m in client.memories.list(query="thursdays")] == ["Ships on Thursdays"]
