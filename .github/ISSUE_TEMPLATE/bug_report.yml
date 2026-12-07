@@ -1,0 +1,49 @@
+name: Bug report
+description: Something does not work as documented.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not report security vulnerabilities here. See SECURITY.md.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: Include the exact error message and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Create an agent with ...
+        2. Send ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: CLAWSTACK version
+      description: Output of `clawstack --version`, or the image tag.
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: How do you run it
+      options: [Docker Compose, From source, Other]
+    validations:
+      required: true
+  - type: input
+    id: provider
+    attributes:
+      label: Model provider and model
+      placeholder: ollama / qwen2.5:1.5b
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: Server or worker logs. Remove anything sensitive before posting.
+      render: text

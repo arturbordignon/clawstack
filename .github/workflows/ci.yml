@@ -1,0 +1,125 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CLAWSTACK_TEST_DATABASE_URL: postgresql+psycopg://clawstack:clawstack-ci@127.0.0.1:5432/clawstack_test
+  CLAWSTACK_E2E_DATABASE_URL: postgresql+psycopg://clawstack:clawstack-ci@127.0.0.1:5432/clawstack_web_e2e
+
+jobs:
+  python:
+    name: Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.14"]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: clawstack
+          POSTGRES_PASSWORD: clawstack-ci
+          POSTGRES_DB: clawstack
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U clawstack" --health-interval 2s --health-timeout 3s --health-retries 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          python-version: ${{ matrix.python }}
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Format
+        run: uv run ruff format --check .
+      - name: Lint
+        run: uv run ruff check .
+      - name: Type check
+        run: uv run mypy apps/api packages/python-sdk/src packages/python-sdk/tests tests scripts
+      - name: OpenAPI schema is up to date
+        run: uv run clawstack openapi | diff -u docs/openapi.json -
+      - name: Server tests
+        run: uv run pytest apps/api/tests
+      - name: SDK tests
+        run: uv run pytest packages/python-sdk
+      - name: SDK against a running server
+        run: uv run pytest tests
+
+  web:
+    name: Web UI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Generated API types are up to date
+        run: |
+          pnpm --filter @clawstack/web gen:api
+          git diff --exit-code apps/web/src/lib/api/schema.d.ts
+      - run: pnpm --filter @clawstack/web lint
+      - run: pnpm --filter @clawstack/web typecheck
+      - run: pnpm --filter @clawstack/web test
+      - run: pnpm --filter @clawstack/web build
+
+  e2e:
+    name: Browser end-to-end
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: clawstack
+          POSTGRES_PASSWORD: clawstack-ci
+          POSTGRES_DB: clawstack
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U clawstack" --health-interval 2s --health-timeout 3s --health-retries 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: uv sync --locked
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @clawstack/web exec playwright install --with-deps chromium
+      - run: pnpm --filter @clawstack/web test:e2e
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-traces
+          path: apps/web/test-results
+          retention-days: 7
+
+  docker:
+    name: Container image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deployments/docker/Dockerfile
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
