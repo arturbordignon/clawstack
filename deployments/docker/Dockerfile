@@ -9,7 +9,7 @@ RUN pnpm install --frozen-lockfile --filter @clawstack/web
 COPY apps/web apps/web
 RUN pnpm --filter @clawstack/web exec vite build
 
-FROM python:3.12-slim AS python
+FROM python:3.15-slim AS python
 COPY --from=ghcr.io/astral-sh/uv:0.9.18 /uv /usr/local/bin/uv
 # Build the virtualenv at its final path: its scripts hardcode the interpreter path.
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never \
@@ -22,7 +22,7 @@ RUN uv sync --frozen --no-dev --package clawstack --no-install-workspace
 COPY apps/api apps/api
 RUN uv sync --frozen --no-dev --package clawstack --no-editable
 
-FROM python:3.12-slim
+FROM python:3.15-slim
 RUN useradd --system --uid 10001 --home-dir /data clawstack \
     && mkdir -p /data && chown clawstack /data
 COPY --from=python /app/.venv /app/.venv
