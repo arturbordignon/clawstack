@@ -321,3 +321,61 @@ async def test_scripted_provider_rules() -> None:
     )
     text = "".join(e.text for e in result if isinstance(e, TextDelta))
     assert text == "Tool calculator returned: 6"
+
+
+async def test_ollama_embeddings() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/api/embed"
+        assert json.loads(request.content) == {"model": "nomic", "input": ["a", "b"]}
+        return httpx.Response(200, json={"embeddings": [[0.1, 0.2], [0.3, 0.4]]})
+
+    provider = OllamaProvider(base_url="http://ollama", api_key=None, client=client(handler))
+    assert await provider.embed("nomic", ["a", "b"]) == [[0.1, 0.2], [0.3, 0.4]]
+
+
+async def test_openai_embeddings_are_ordered_by_index() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.headers["authorization"] == "Bearer k"
+        return httpx.Response(
+            200,
+            json={"data": [{"index": 1, "embedding": [2.0]}, {"index": 0, "embedding": [1.0]}]},
+        )
+
+    provider = OpenAICompatibleProvider(base_url="http://x/v1", api_key="k", client=client(handler))
+    assert await provider.embed("m", ["first", "second"]) == [[1.0], [2.0]]
+
+
+async def test_malformed_embeddings_are_rejected() -> None:
+    provider = OllamaProvider(
+        base_url="http://ollama",
+        api_key=None,
+        client=client(lambda _: httpx.Response(200, json={"embeddings": [[0.1], [0.2, 0.3]]})),
+    )
+    with pytest.raises(ProviderError, match="different sizes"):
+        await provider.embed("m", ["a", "b"])
+    short = OllamaProvider(
+        base_url="http://ollama",
+        api_key=None,
+        client=client(lambda _: httpx.Response(200, json={"embeddings": [[0.1]]})),
+    )
+    with pytest.raises(ProviderError, match="Expected 2 embeddings"):
+        await short.embed("m", ["a", "b"])
+
+
+async def test_anthropic_has_no_embeddings() -> None:
+    provider = AnthropicProvider(
+        base_url="http://anthropic", api_key="k", client=client(lambda _: httpx.Response(200))
+    )
+    with pytest.raises(ProviderError, match="does not support embeddings"):
+        await provider.embed("m", ["a"])
+
+
+async def test_scripted_embeddings_reflect_shared_words() -> None:
+    provider = ScriptedProvider(base_url="scripted://", api_key=None)
+    a, b, c = await provider.embed(
+        "scripted-embed", ["vacation policy days", "how many vacation days", "deploy to production"]
+    )
+    assert len(a) == 256
+    similar = sum(x * y for x, y in zip(a, b, strict=True))
+    different = sum(x * y for x, y in zip(a, c, strict=True))
+    assert similar > different

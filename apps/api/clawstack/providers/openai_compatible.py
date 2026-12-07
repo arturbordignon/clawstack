@@ -20,6 +20,7 @@ from clawstack.providers.base import (
     ToolCall,
     ToolCallReady,
     Usage,
+    check_embeddings,
     error_from_response,
     parse_arguments,
     transport_error,
@@ -47,6 +48,20 @@ class OpenAICompatibleProvider(ChatProvider):
         if response.status_code != 200:
             raise error_from_response(response, response.content)
         return [ModelInfo(id=m["id"]) for m in response.json().get("data", [])]
+
+    async def embed(self, model: str, texts: list[str]) -> list[list[float]]:
+        try:
+            response = await self._client.post(
+                f"{self.base_url}/embeddings",
+                json={"model": model, "input": texts},
+                headers=self._headers(),
+            )
+        except httpx.HTTPError as exc:
+            raise transport_error(exc) from exc
+        if response.status_code != 200:
+            raise error_from_response(response, response.content)
+        data = sorted(response.json().get("data", []), key=lambda item: item.get("index", 0))
+        return check_embeddings([item.get("embedding") for item in data], len(texts))
 
     async def stream_chat(self, request: ChatRequest) -> AsyncGenerator[StreamEvent]:
         partial: dict[int, _PartialCall] = {}

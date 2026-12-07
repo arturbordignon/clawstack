@@ -19,6 +19,7 @@ from clawstack.providers.base import (
     ToolCall,
     ToolCallReady,
     Usage,
+    check_embeddings,
     error_from_response,
     parse_arguments,
     transport_error,
@@ -40,6 +41,17 @@ class OllamaProvider(ChatProvider):
             ModelInfo(id=m["name"], description=m.get("details", {}).get("parameter_size"))
             for m in models
         ]
+
+    async def embed(self, model: str, texts: list[str]) -> list[list[float]]:
+        try:
+            response = await self._client.post(
+                f"{self.base_url}/api/embed", json={"model": model, "input": texts}
+            )
+        except httpx.HTTPError as exc:
+            raise transport_error(exc) from exc
+        if response.status_code != 200:
+            raise error_from_response(response, response.content)
+        return check_embeddings(response.json().get("embeddings"), len(texts))
 
     async def stream_chat(self, request: ChatRequest) -> AsyncGenerator[StreamEvent]:
         body = self._build_body(request)

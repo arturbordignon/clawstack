@@ -104,6 +104,10 @@ class ChatProvider(ABC):
     @abstractmethod
     def stream_chat(self, request: ChatRequest) -> AsyncGenerator[StreamEvent]: ...
 
+    async def embed(self, model: str, texts: list[str]) -> list[list[float]]:
+        """Return one embedding per text, in order."""
+        raise ProviderError(f"{type(self).__name__} does not support embeddings")
+
     async def aclose(self) -> None:
         if self._owns_client:
             await self._client.aclose()
@@ -125,6 +129,21 @@ def error_from_response(response: httpx.Response, body: bytes) -> ProviderError:
 
 def transport_error(exc: httpx.HTTPError) -> ProviderError:
     return ProviderError(f"{type(exc).__name__}: {exc}", retryable=True)
+
+
+def check_embeddings(vectors: object, expected: int) -> list[list[float]]:
+    """Validate an embeddings response: one non-empty numeric vector per input,
+    all of the same length."""
+    if not isinstance(vectors, list) or len(vectors) != expected:
+        raise ProviderError(f"Expected {expected} embeddings, got {type(vectors).__name__}")
+    result: list[list[float]] = []
+    for vector in vectors:
+        if not isinstance(vector, list) or not vector:
+            raise ProviderError("Provider returned an empty or malformed embedding")
+        result.append([float(x) for x in vector])
+    if len({len(v) for v in result}) > 1:
+        raise ProviderError("Provider returned embeddings of different sizes")
+    return result
 
 
 def parse_arguments(raw: str | dict[str, Any] | None) -> dict[str, Any]:
