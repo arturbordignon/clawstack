@@ -70,6 +70,8 @@ class Execution(_Model):
     queued_at: str = ""
     started_at: str | None = None
     finished_at: str | None = None
+    citations: dict[str, Any] | None = None
+    """Verified ``sources`` and ``unverified`` refs; only set by ``executions.get``."""
 
     @property
     def is_terminal(self) -> bool:
@@ -140,3 +142,57 @@ class Memory(_Model):
     expires_at: str | None = None
     created_at: str = ""
     updated_at: str = ""
+
+
+@dataclass(frozen=True)
+class Collection(_Model):
+    id: str
+    name: str
+    embedding_provider_id: str | None
+    embedding_model: str
+    description: str = ""
+    embedding_dimensions: int | None = None
+    chunking: dict[str, Any] = field(default_factory=dict)
+    retrieval_mode: str = "hybrid"
+    document_count: int = 0
+    chunk_count: int = 0
+    created_at: str = ""
+    updated_at: str = ""
+
+
+DOCUMENT_DONE = frozenset({"ready", "failed"})
+
+
+@dataclass(frozen=True)
+class KnowledgeDocument(_Model):
+    id: str
+    collection_id: str
+    filename: str
+    status: str
+    content_type: str = ""
+    size_bytes: int = 0
+    source_url: str | None = None
+    title: str = ""
+    error: str | None = None
+    chunk_count: int = 0
+    created_at: str = ""
+    processed_at: str | None = None
+
+    @property
+    def is_done(self) -> bool:
+        return self.status in DOCUMENT_DONE
+
+
+@dataclass(frozen=True)
+class SearchHit(_Model):
+    ref: str
+    chunk_id: str
+    document_id: str
+    collection_id: str
+    document_title: str
+    filename: str
+    text: str
+    score: float
+    location: dict[str, Any] = field(default_factory=dict)
+    source_url: str | None = None
+    distance: float | None = None

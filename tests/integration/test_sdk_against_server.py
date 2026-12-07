@@ -199,3 +199,21 @@ def test_memory_round_trip(client: Client) -> None:
     assert [m.id for m in client.memories.list(query="tuesdays")] == [memory.id]
     client.memories.delete(memory.id)
     assert client.memories.list(query="tuesdays") == []
+
+
+def test_knowledge_collection_round_trip(client: Client) -> None:
+    provider = next(p for p in client.providers.list() if p.kind == "scripted")
+    collection = client.collections.create(
+        name="Handbook", embedding_provider_id=provider.id, embedding_model="scripted-embed"
+    )
+    fixtures = Path(__file__).parents[2] / "apps/api/tests/fixtures/knowledge"
+    document = client.collections.upload(collection.id, fixtures / "deployment-guide.md")
+    ready = client.collections.wait_for_document(document.id, timeout=30)
+    assert ready.status == "ready", ready.error
+    hits = client.collections.search(collection.id, "can we deploy on Fridays", limit=2)
+    assert "Fridays" in hits[0].text
+    report = client.collections.evaluate(
+        collection.id, [{"query": "rollback error rate", "expected": ["two percent"]}], limit=3
+    )
+    assert report["recall_at_k"] == 1.0
+    assert client.collections.get(collection.id).chunk_count == ready.chunk_count

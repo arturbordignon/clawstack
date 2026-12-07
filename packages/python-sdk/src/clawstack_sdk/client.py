@@ -2,6 +2,7 @@ import builtins
 import json
 import time
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any, Self
 
 import httpx
@@ -10,11 +11,14 @@ from clawstack_sdk.errors import ClawstackAPIError, ExecutionFailedError
 from clawstack_sdk.models import (
     Agent,
     Approval,
+    Collection,
     Conversation,
     Execution,
+    KnowledgeDocument,
     Memory,
     Message,
     Provider,
+    SearchHit,
     StreamEvent,
     TraceEvent,
 )
@@ -45,6 +49,7 @@ class Client:
         self.approvals = Approvals(self)
         self.conversations = Conversations(self)
         self.memories = Memories(self)
+        self.collections = Collections(self)
 
     def __enter__(self) -> Self:
         return self
@@ -272,3 +277,106 @@ class Memories(_Resource):
 
     def delete(self, memory_id: str) -> None:
         self._client.request("DELETE", f"/memories/{memory_id}")
+
+
+class Collections(_Resource):
+    def list(self) -> builtins.list[Collection]:
+        return [Collection.from_dict(c) for c in self._client.request("GET", "/collections")]
+
+    def get(self, collection_id: str) -> Collection:
+        return Collection.from_dict(self._client.request("GET", f"/collections/{collection_id}"))
+
+    def create(
+        self, *, name: str, embedding_provider_id: str, embedding_model: str, **fields: Any
+    ) -> Collection:
+        """Create a collection. ``fields`` accepts ``description``, ``chunking`` and
+        ``retrieval_mode``."""
+        body = {
+            "name": name,
+            "embedding_provider_id": embedding_provider_id,
+            "embedding_model": embedding_model,
+            **fields,
+        }
+        return Collection.from_dict(self._client.request("POST", "/collections", json=body))
+
+    def update(self, collection_id: str, **fields: Any) -> Collection:
+        return Collection.from_dict(
+            self._client.request("PATCH", f"/collections/{collection_id}", json=fields)
+        )
+
+    def delete(self, collection_id: str) -> None:
+        self._client.request("DELETE", f"/collections/{collection_id}")
+
+    def documents(self, collection_id: str) -> builtins.list[KnowledgeDocument]:
+        data = self._client.request("GET", f"/collections/{collection_id}/documents")
+        return [KnowledgeDocument.from_dict(d) for d in data]
+
+    def upload(
+        self, collection_id: str, file: str | Path | bytes, *, filename: str | None = None
+    ) -> KnowledgeDocument:
+        """Upload a file by path, or raw bytes with ``filename``. Ingestion runs in
+        the background; see ``wait_for_document``."""
+        if isinstance(file, bytes):
+            if not filename:
+                raise ValueError("filename is required when uploading bytes")
+            data = file
+        else:
+            path = Path(file)
+            data = path.read_bytes()
+            filename = filename or path.name
+        response = self._client.request(
+            "POST",
+            f"/collections/{collection_id}/documents",
+            params={"filename": filename},
+            content=data,
+            headers={"Content-Type": "application/octet-stream"},
+        )
+        return KnowledgeDocument.from_dict(response)
+
+    def add_url(self, collection_id: str, url: str) -> KnowledgeDocument:
+        response = self._client.request(
+            "POST", f"/collections/{collection_id}/documents/from-url", json={"url": url}
+        )
+        return KnowledgeDocument.from_dict(response)
+
+    def document(self, document_id: str) -> KnowledgeDocument:
+        return KnowledgeDocument.from_dict(self._client.request("GET", f"/documents/{document_id}"))
+
+    def wait_for_document(
+        self, document_id: str, *, timeout: float = 300.0, poll_interval: float = 0.5
+    ) -> KnowledgeDocument:
+        """Poll until ingestion finishes (``ready`` or ``failed``)."""
+        deadline = time.monotonic() + timeout
+        while True:
+            document = self.document(document_id)
+            if document.is_done:
+                return document
+            if time.monotonic() >= deadline:
+                raise TimeoutError(f"Document {document_id} still {document.status}")
+            time.sleep(poll_interval)
+
+    def delete_document(self, document_id: str) -> None:
+        self._client.request("DELETE", f"/documents/{document_id}")
+
+    def search(
+        self, collection_id: str, query: str, *, limit: int = 5, mode: str | None = None
+    ) -> builtins.list[SearchHit]:
+        body = _clean({"query": query, "limit": limit, "mode": mode})
+        data = self._client.request("POST", f"/collections/{collection_id}/search", json=body)
+        return [SearchHit.from_dict(h) for h in data]
+
+    def evaluate(
+        self,
+        collection_id: str,
+        cases: builtins.list[dict[str, Any]],
+        *,
+        limit: int = 5,
+        mode: str | None = None,
+    ) -> dict[str, Any]:
+        """Measure retrieval: each case is ``{"query": ..., "expected": [...]}``.
+        Returns recall@k, MRR and per-case ranks."""
+        body = _clean({"cases": cases, "limit": limit, "mode": mode})
+        report: dict[str, Any] = self._client.request(
+            "POST", f"/collections/{collection_id}/evaluate", json=body
+        )
+        return report

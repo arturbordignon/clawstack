@@ -93,3 +93,25 @@ def test_stream_sends_last_event_id() -> None:
     with make_client(handler) as client:
         events = list(client.executions.stream("e1", after_seq=5))
     assert [e.type for e in events] == ["end"]
+
+
+def test_upload_sends_raw_bytes_with_filename(tmp_path: object) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/api/v1/collections/c1/documents"
+        assert request.url.params["filename"] == "notes.md"
+        assert request.headers["content-type"] == "application/octet-stream"
+        assert request.content == b"# Notes"
+        return httpx.Response(
+            202,
+            json={"id": "d1", "collection_id": "c1", "filename": "notes.md", "status": "pending"},
+        )
+
+    with make_client(handler) as client:
+        document = client.collections.upload("c1", b"# Notes", filename="notes.md")
+    assert document.status == "pending"
+    assert not document.is_done
+
+
+def test_upload_bytes_requires_filename() -> None:
+    with make_client(lambda r: httpx.Response(500)) as client, pytest.raises(ValueError):
+        client.collections.upload("c1", b"data")
