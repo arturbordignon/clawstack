@@ -36,7 +36,7 @@ lint: ## Lint Python and TypeScript
 	pnpm --filter @clawstack/web lint
 
 typecheck: ## Type-check Python and TypeScript
-	uv run mypy apps/api packages/python-sdk/src packages/python-sdk/tests tests
+	uv run mypy apps/api packages/python-sdk/src packages/python-sdk/tests tests scripts
 	pnpm --filter @clawstack/web typecheck
 
 test-api: ## Server unit and integration tests (needs make dev-db)

@@ -31,3 +31,4 @@ secrets/
 .idea/
 .vscode/
 .DS_Store
+/.e2e-data/
